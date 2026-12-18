@@ -27,15 +27,22 @@ button { font: inherit; }
 .nativo .menu-topo { -webkit-app-region: drag; }
 .nativo .menu-topo .semaforo { -webkit-app-region: no-drag; }
 
-.marca-app { display: flex; align-items: center; gap: 10px; padding: 14px 6px 18px; }
+.marca-app { display: flex; align-items: center; gap: 11px; padding: 14px 6px 18px; }
+/* logo: quadrado grafite com a estrela limão acesa por dentro */
 .logo-app {
-  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none;
-  background: var(--escuro-destaque); color: var(--primaria);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 6px 16px -8px rgba(0, 0, 0, .5);
+  position: relative; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; overflow: hidden;
+  background: linear-gradient(150deg, #34363A 0%, #18191B 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1px 0 rgba(255, 255, 255, .12), 0 8px 18px -10px rgba(0, 0, 0, .55);
 }
-.logo-app svg { width: 18px; height: 18px; fill: currentColor; stroke: none; }
-.marca-app .nome { font-size: 18px; font-weight: var(--peso-forte); letter-spacing: -.02em; }
-.marca-app .nome em { font-style: normal; color: var(--primaria-forte); }
+.logo-app::before {   /* brilho limão vindo de baixo */
+  content: ""; position: absolute; left: -20%; right: -20%; bottom: -55%; height: 90%; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(var(--primaria-rgb), .45), rgba(var(--primaria-rgb), 0) 70%);
+}
+.logo-app svg { position: relative; width: 19px; height: 19px; fill: var(--primaria-500); stroke: none; -webkit-filter: drop-shadow(0 0 5px rgba(var(--primaria-rgb), .7)); filter: drop-shadow(0 0 5px rgba(var(--primaria-rgb), .7)); }
+.marca-app .textos-marca { display: flex; flex-direction: column; line-height: 1.05; }
+.marca-app .nome { font-size: 19px; font-weight: var(--peso-forte); letter-spacing: -.03em; color: var(--texto); }
+.marca-app .nome em { font-style: italic; font-weight: var(--peso-medio); color: var(--primaria-forte); margin-left: 1px; }
+.marca-app .apoio { margin-top: 3px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-fraco); }
 
 .botao.largo { width: 100%; justify-content: center; height: 42px; margin-bottom: 14px; }
 .atalho { margin-left: auto; font-size: 11px; opacity: .55; font-weight: var(--peso-normal); }
@@ -139,6 +146,7 @@ button { font: inherit; }
 .cor-aviso     { --cor: var(--aviso-400);     --cor-clara: var(--aviso-200);     --cor-rgb: 251, 159, 38; }
 .cor-terciaria { --cor: var(--terciaria-400); --cor-clara: var(--terciaria-200); --cor-rgb: 146, 178, 84; }
 .cor-falha     { --cor: var(--falha-400);     --cor-clara: var(--falha-200);     --cor-rgb: 244, 106, 69; }
+.cor-ciano     { --cor: var(--ciano-400);     --cor-clara: var(--ciano-200);     --cor-rgb: 47, 198, 180; }
 .ponto-setor { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cor); flex: none; }
 .chip.setor { gap: 6px; }
 .chip.sucesso { color: var(--sucesso); background: var(--sucesso-fundo); border-color: transparent; }
@@ -181,7 +189,7 @@ button { font: inherit; }
 }
 .linha-atencao:hover { background: var(--superficie-2); }
 .linha-atencao + .linha-atencao { border-top: 1px solid var(--borda); border-radius: 0 0 14px 14px; }
-.linha-atencao > .info { flex: 1; min-width: 0; }
+.linha-atencao > .info-linha { flex: 1; min-width: 0; }
 .linha-atencao .titulo-linha { font-weight: var(--peso-medio); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .linha-atencao .sub { margin-top: 3px; font-size: 12px; color: var(--texto-fraco); display: flex; gap: 8px; align-items: center; }
 .marcador-prioridade { width: 4px; align-self: stretch; border-radius: 4px; background: var(--superficie-3); flex: none; }
@@ -443,7 +451,7 @@ select.entrada option { background: var(--superficie); color: var(--texto); }
 }
 @media (max-width: 1000px) {
   .app { grid-template-columns: 76px minmax(0, 1fr); }
-  .item-menu span.rotulo-menu, .marca-app .nome, .menu-titulo, .cartao-usuario .info, .atalho, .botao.largo .rotulo-menu { display: none; }
+  .item-menu span.rotulo-menu, .marca-app .textos-marca, .menu-titulo, .cartao-usuario .info, .atalho, .botao.largo .rotulo-menu { display: none; }
   .item-menu { justify-content: center; }
   .item-menu .contador { position: absolute; top: 2px; right: 2px; margin: 0; }
   .resumos { grid-template-columns: 1fr; }

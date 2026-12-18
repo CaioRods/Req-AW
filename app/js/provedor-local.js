@@ -19,7 +19,7 @@
       {id: 'compras',     nome: 'Compras',     cor: 'acento',    descricao: 'Pedidos de compra, cotações e negociação com fornecedores.'},
       {id: 'fiscal',      nome: 'Fiscal',      cor: 'primaria',  descricao: 'Lançamento de notas, TOPs, impostos e escrituração.'},
       {id: 'financeiro',  nome: 'Financeiro',  cor: 'aviso',     descricao: 'Pagamentos, boletos, vencimentos e conciliação.'},
-      {id: 'recebimento', nome: 'Recebimento', cor: 'terciaria', descricao: 'Conferência física, portaria e entrada de mercadorias.'},
+      {id: 'recebimento', nome: 'Recebimento', cor: 'ciano',     descricao: 'Conferência física, portaria e entrada de mercadorias.'},
       {id: 'ti',          nome: 'TI',          cor: 'falha',     descricao: 'Sistemas, acessos, equipamentos e integrações.'}
     ];
     function pessoa(id, nome, setorId, cargo, ramal, status, sobre) {
@@ -132,6 +132,8 @@
       var salvo = null;
       try { salvo = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch (e) {}
       estadoAtual = salvo && salvo.versao === 1 ? salvo : semente();
+      // cada setor com uma cor bem distinta (Recebimento passou de oliva para ciano)
+      estadoAtual.setores.forEach(function (s) { if (s.id === 'recebimento' && s.cor === 'terciaria') s.cor = 'ciano'; });
       if (!salvo) salvar(estadoAtual);
       return Promise.resolve(estadoAtual);
     },

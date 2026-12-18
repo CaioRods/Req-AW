@@ -96,11 +96,13 @@ function criarBandeja() {
 
 // ---------- notificação estilizada na área de trabalho ----------
 // Janela transparente no canto inferior direito, com o mesmo feixe de luz do app.
-const LARGURA_AVISO = 460, ALTURA_AVISO = 360;
-function mostrarAviso(dados) {
+// janela transparente alta o bastante para a luz + o cartão + os avisos de mensagem
+const LARGURA_AVISO = 470, ALTURA_AVISO = 600;
+function mostrarAviso(dados, canal) {
+  canal = canal || 'aviso:mostrar';
   const area = screen.getPrimaryDisplay().workArea;
   const posicao = {x: area.x + area.width - LARGURA_AVISO - 8, y: area.y + area.height - ALTURA_AVISO - 8};
-  const entregar = () => { janelaAviso.showInactive(); janelaAviso.webContents.send('aviso:mostrar', dados); };
+  const entregar = () => { janelaAviso.showInactive(); janelaAviso.webContents.send(canal, dados); };
   if (!janelaAviso || janelaAviso.isDestroyed()) {
     janelaAviso = new BrowserWindow(Object.assign({
       width: LARGURA_AVISO, height: ALTURA_AVISO, frame: false, transparent: true, resizable: false,
@@ -110,6 +112,8 @@ function mostrarAviso(dados) {
       webPreferences: {contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', preload: path.join(__dirname, 'preload.js')}
     }, posicao));
     janelaAviso.setAlwaysOnTop(true, 'screen-saver');
+    // as áreas vazias deixam o clique passar para o que está atrás
+    janelaAviso.setIgnoreMouseEvents(true, {forward: true});
     janelaAviso.loadFile(path.join(__dirname, 'notificacao.html'));
     janelaAviso.webContents.once('did-finish-load', entregar);
     janelaAviso.on('closed', () => { janelaAviso = null; });
@@ -117,7 +121,7 @@ function mostrarAviso(dados) {
     janelaAviso.setPosition(posicao.x, posicao.y);
     entregar();
   }
-  if (janela && !janela.isDestroyed()) janela.flashFrame(true);
+  if (janela && !janela.isDestroyed() && canal === 'aviso:mostrar') janela.flashFrame(true);
 }
 
 // ---------- mensagens da tela ----------
@@ -126,6 +130,12 @@ ipcMain.on('janela:maximizar', () => { if (!janela) return; janela.isMaximized()
 ipcMain.on('janela:fechar', () => janela && janela.close());
 ipcMain.handle('janela:estado', () => ({maximizada: !!(janela && janela.isMaximized()), focada: !!(janela && janela.isFocused())}));
 ipcMain.on('aviso:pc', (e, dados) => mostrarAviso(dados));
+ipcMain.on('chat:pc', (e, dados) => mostrarAviso(dados, 'chat:mostrar'));
+ipcMain.on('aviso:mouse', (e, sobre) => { if (janelaAviso && !janelaAviso.isDestroyed()) janelaAviso.setIgnoreMouseEvents(!sobre, {forward: true}); });
+ipcMain.on('aviso:abrir-conversa', (e, id) => {
+  mostrarJanela();
+  if (janela) janela.webContents.send('abrir-conversa', id);
+});
 ipcMain.on('aviso:fechar', () => { if (janelaAviso && !janelaAviso.isDestroyed()) janelaAviso.hide(); });
 ipcMain.on('aviso:abrir', (e, id) => {
   if (janelaAviso && !janelaAviso.isDestroyed()) janelaAviso.hide();

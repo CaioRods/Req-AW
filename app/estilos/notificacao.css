@@ -20,7 +20,8 @@
   font-family: var(--fonte);
   color: var(--texto);
 }
-.notificacao-luz.urgente { --feixe-rgb: 255, 184, 77; --feixe-nucleo: #FFF3D6; }
+/* a cor da luz vem do setor que avisou (aviso.js define --feixe-rgb/--feixe-nucleo) */
+.notificacao-luz.urgente .aviso-topo .ponto { background: var(--erro); box-shadow: 0 0 10px var(--erro); }
 
 /* ---------- a luz ---------- */
 .aviso-luz { position: absolute; left: var(--aviso-x); bottom: 100%; height: var(--aviso-topo); width: 0; }
@@ -115,7 +116,9 @@
 
 .aviso-autor { display: flex; align-items: center; gap: var(--esp-3); margin-top: var(--esp-3); }
 .aviso-autor .nome { font-weight: var(--peso-medio); }
-.aviso-autor .setor { font-size: var(--texto-12); color: var(--texto-suave); }
+.aviso-autor .setor { font-size: var(--texto-12); color: var(--texto-suave); display: flex; align-items: center; gap: 6px; }
+.ponto-luz { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--feixe-rgb)); box-shadow: 0 0 8px rgba(var(--feixe-rgb), .9); flex: none; }
+.aviso-autor .avatar { box-shadow: 0 0 0 2px rgba(var(--feixe-rgb), .85), 0 0 18px rgba(var(--feixe-rgb), .45); }
 .aviso-titulo { margin: var(--esp-3) 0 var(--esp-1); font-size: var(--texto-16); font-weight: var(--peso-forte); line-height: 1.3; }
 .aviso-resumo {
   margin: 0; font-size: var(--texto-13); color: var(--texto-suave); line-height: 1.45;
@@ -163,4 +166,81 @@
 
 /* ---------- janela de notificação do PC (fundo transparente) ---------- */
 .janela-aviso, .janela-aviso body { background: transparent !important; overflow: hidden; }
-.janela-aviso .notificacao-luz { --aviso-topo: 150px; right: 20px; position: fixed; }
+.janela-aviso .notificacao-luz { --aviso-topo: 130px; right: 26px; position: fixed; }
+
+/* ==========================================================================
+   BOLHA DE MENSAGEM (chat) — pequena, viva, com "blop"
+   1) o avatar cai e quica (blop)   2) duas ondas na cor do setor
+   3) a bolha se abre a partir do avatar   4) texto desliza para dentro
+   Saída: a bolha recolhe de volta ao avatar e ele some caindo de leve.
+   ========================================================================== */
+.pilha-chat {
+  position: fixed; right: 22px; bottom: 20px; z-index: 310;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  pointer-events: none; font-family: var(--fonte);
+}
+.bolha-chat {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  width: 330px; padding: 7px 38px 7px 7px; border-radius: 36px;
+  background: var(--superficie); color: var(--texto);
+  border: 1px solid var(--borda-forte);
+  box-shadow: var(--sombra-flutuante), 0 10px 36px -14px rgba(var(--feixe-rgb), .75);
+  pointer-events: auto; cursor: pointer;
+  -webkit-clip-path: inset(0 calc(100% - 66px) 0 0 round 36px);
+          clip-path: inset(0 calc(100% - 66px) 0 0 round 36px);
+  animation:
+    bolha-cair 560ms cubic-bezier(.34, 1.56, .64, 1) both,
+    bolha-abrir 640ms cubic-bezier(.16, 1, .3, 1) 320ms forwards;
+}
+.bolha-chat::before {   /* brilho da cor do setor por dentro, à esquerda */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(ellipse 120px 80px at 30px 50%, rgba(var(--feixe-rgb), .18), rgba(var(--feixe-rgb), 0) 70%);
+}
+.bolha-avatar { position: relative; flex: none; width: 50px; height: 50px; animation: bolha-quicar 620ms cubic-bezier(.34, 1.56, .64, 1) 60ms both; }
+.bolha-avatar .avatar { width: 50px; height: 50px; font-size: 15px; border: 0; box-shadow: 0 0 0 2px rgba(var(--feixe-rgb), .95), 0 0 16px rgba(var(--feixe-rgb), .5); }
+.bolha-avatar .onda {
+  position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(var(--feixe-rgb), .8);
+  opacity: 0; animation: bolha-onda 900ms cubic-bezier(.16, 1, .3, 1) 260ms;
+}
+.bolha-avatar .onda.dois { animation-delay: 430ms; border-color: rgba(var(--feixe-rgb), .45); }
+.bolha-corpo { flex: 1; min-width: 0; opacity: 0; transform: translateX(-10px); animation: bolha-texto 480ms cubic-bezier(.16, 1, .3, 1) 520ms forwards; }
+.bolha-nome { font-size: 13px; font-weight: var(--peso-forte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bolha-nome span { font-weight: var(--peso-normal); color: var(--texto-fraco); }
+.bolha-texto {
+  margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--texto-suave);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.bolha-fechar {
+  position: absolute; right: 9px; top: 50%; margin-top: -12px; width: 24px; height: 24px; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: transparent; color: var(--texto-fraco); cursor: pointer;
+  opacity: 0; transition: opacity 160ms, background 160ms;
+}
+.bolha-chat:hover .bolha-fechar { opacity: 1; }
+.bolha-fechar:hover { background: var(--superficie-2); color: var(--texto); }
+.bolha-tempo {   /* linha de tempo: some sozinha; mouse em cima pausa */
+  position: absolute; left: 66px; right: 30px; bottom: 5px; height: 2px; border-radius: 2px;
+  background: linear-gradient(to right, rgba(var(--feixe-rgb), .7), rgba(var(--feixe-rgb), 0));
+  transform-origin: left; animation: bolha-espera 6.5s linear 900ms forwards;
+}
+.bolha-chat:hover .bolha-tempo { animation-play-state: paused; }
+
+.bolha-chat.saindo {
+  -webkit-clip-path: inset(0 0 0 0 round 36px); clip-path: inset(0 0 0 0 round 36px);
+  pointer-events: none;
+  animation: bolha-fechar 340ms cubic-bezier(.7, 0, .84, 0) forwards, bolha-sumir 300ms cubic-bezier(.32, 0, .67, 0) 320ms forwards;
+}
+.bolha-chat.saindo .bolha-corpo { animation: bolha-texto-sai 200ms ease-in forwards; }
+
+@keyframes bolha-cair   { 0% { opacity: 0; transform: translateY(-26px) scale(.5); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes bolha-quicar { 0% { transform: scale(.2); } 55% { transform: scale(1.16); } 78% { transform: scale(.94); } 100% { transform: scale(1); } }
+@keyframes bolha-onda   { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes bolha-abrir  { to { -webkit-clip-path: inset(0 0 0 0 round 36px); clip-path: inset(0 0 0 0 round 36px); } }
+@keyframes bolha-texto  { to { opacity: 1; transform: none; } }
+@keyframes bolha-texto-sai { to { opacity: 0; transform: translateX(-8px); } }
+@keyframes bolha-espera { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes bolha-fechar { from { -webkit-clip-path: inset(0 0 0 0 round 36px); clip-path: inset(0 0 0 0 round 36px); } to { -webkit-clip-path: inset(0 calc(100% - 66px) 0 0 round 36px); clip-path: inset(0 calc(100% - 66px) 0 0 round 36px); } }
+@keyframes bolha-sumir  { to { opacity: 0; transform: translateY(14px) scale(.6); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bolha-chat, .bolha-avatar, .bolha-corpo, .bolha-avatar .onda { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+}

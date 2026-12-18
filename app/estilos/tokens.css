@@ -61,6 +61,8 @@
   --info-200: #ADC9FA; --info-300: #84ABF5; --info-400: #5F8DEC;
   --info-500: #4372DD; --info-600: #335ABD; --info-700: #284594;
   --info-800: #1F336C; --info-900: #152246; --info-950: #0C142A;
+  /* ciano — cor própria do setor Recebimento */
+  --ciano-200: #A4ECE3; --ciano-300: #6FDDD0; --ciano-400: #2FC6B4; --ciano-500: #16A897; --ciano-600: #0F8577;
 
   /* Neutro — cinzas */
   --neutro-0: #FFFFFF;   --neutro-50: #F7F7F6;  --neutro-100: #EEEEEC;
@@ -104,22 +106,22 @@
    ========================================================================== */
 :root,
 [data-tema="claro"] {
-  --fundo-pagina: #DCDDD8;
+  --fundo-pagina: #E3E4DF;
   --fundo-pagina-brilho: #EEF0E8;
-  --moldura: #EEEFEB;
+  --moldura: #F0F0EC;
   --moldura-borda: rgba(20, 20, 18, .06);
 
-  --painel: #E6E7E2;                 /* área que recebe a luz */
+  --painel: #F8F8F5;                 /* área principal: quase branca, os cartões brancos se destacam pela borda */
   --painel-borda: rgba(20, 20, 18, .06);
   --superficie: #FFFFFF;             /* cartões */
-  --superficie-2: #F5F5F3;           /* itens dentro de cartões */
-  --superficie-3: #ECECE9;           /* trilhos de gráficos, campos */
-  --borda: rgba(20, 20, 18, .07);
+  --superficie-2: #F3F3EF;           /* itens dentro de cartões */
+  --superficie-3: #E9E9E4;           /* trilhos de gráficos, campos */
+  --borda: rgba(20, 20, 18, .08);
   --borda-forte: rgba(20, 20, 18, .14);
 
   --texto: #151514;
   --texto-suave: #5E5E5A;
-  --texto-fraco: #94948F;
+  --texto-fraco: #8A8A85;
   --texto-sobre-primaria: #151514;
 
   --primaria: var(--primaria-500);
@@ -156,31 +158,31 @@
    Tema ESCURO — preto quente com feixe de luz descendo sobre o painel
    ========================================================================== */
 [data-tema="escuro"] {
-  --fundo-pagina: #0C0A08;
-  --fundo-pagina-brilho: #2A2116;
-  --moldura: #090806;
-  --moldura-borda: rgba(255, 236, 214, .07);
+  --fundo-pagina: #1C1D1F;            /* grafite fosco (não preto) */
+  --fundo-pagina-brilho: #2B2D30;
+  --moldura: #222326;
+  --moldura-borda: rgba(255, 255, 255, .06);
 
-  --painel: #0E0C0A;
-  --painel-borda: rgba(255, 236, 214, .08);
-  --superficie: #14110E;
-  --superficie-2: #1B1814;
-  --superficie-3: #24201B;
-  --borda: rgba(255, 236, 214, .07);
-  --borda-forte: rgba(255, 236, 214, .14);
+  --painel: #28292C;
+  --painel-borda: rgba(255, 255, 255, .06);
+  --superficie: #303134;
+  --superficie-2: #37383C;
+  --superficie-3: #414246;
+  --borda: rgba(255, 255, 255, .06);
+  --borda-forte: rgba(255, 255, 255, .11);
 
-  --texto: #F3EFE9;
-  --texto-suave: #A9A196;
-  --texto-fraco: #6E675E;
+  --texto: #EDEDEB;
+  --texto-suave: #A7A8AB;
+  --texto-fraco: #7A7C80;
   --texto-sobre-primaria: #121310;
 
   --primaria: var(--primaria-500);
   --primaria-forte: var(--primaria-400);
   --primaria-rgb: 184, 243, 107;
 
-  --escuro-destaque: #1E1A16;
-  --escuro-destaque-texto: #F3EFE9;
-  --escuro-destaque-suave: rgba(243, 239, 233, .55);
+  --escuro-destaque: #1E1F21;
+  --escuro-destaque-texto: #EDEDEB;
+  --escuro-destaque-suave: rgba(237, 237, 235, .55);
 
   --sucesso: var(--sucesso-400); --sucesso-fundo: rgba(82, 191, 90, .12);
   --erro: var(--erro-400);       --erro-fundo: rgba(230, 83, 89, .12);
@@ -191,12 +193,12 @@
   --serie-1: var(--primaria-500);
   --serie-2: var(--info-300);
   --serie-3: var(--acento-300);
-  --serie-neutra: #2C2722;
+  --serie-neutra: #46474B;
 
-  --sombra-cartao: inset 0 1px 0 rgba(255, 240, 220, .04), 0 12px 30px -18px rgba(0, 0, 0, .8);
-  --sombra-flutuante: inset 0 1px 0 rgba(255, 240, 220, .06), 0 24px 48px -16px rgba(0, 0, 0, .9);
-  --sombra-moldura: 0 60px 120px -40px rgba(0, 0, 0, .9);
-  --brilho-interno: inset 0 1px 0 rgba(255, 240, 220, .05);
+  --sombra-cartao: inset 0 1px 0 rgba(255, 255, 255, .035), 0 8px 22px -14px rgba(0, 0, 0, .45);
+  --sombra-flutuante: inset 0 1px 0 rgba(255, 255, 255, .05), 0 22px 44px -16px rgba(0, 0, 0, .6);
+  --sombra-moldura: 0 50px 100px -40px rgba(0, 0, 0, .6);
+  --brilho-interno: inset 0 1px 0 rgba(255, 255, 255, .04);
 
   /* Feixe de luz no escuro: limão vivo */
   --feixe-rgb: 196, 246, 128;

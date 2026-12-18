@@ -12,11 +12,16 @@ contextBridge.exposeInMainWorld('reqawNativo', {
 
   // notificação na área de trabalho
   notificarPC: dados => ipcRenderer.send('aviso:pc', dados),
+  notificarChat: dados => ipcRenderer.send('chat:pc', dados),
+  aoAbrirConversa: funcao => ipcRenderer.on('abrir-conversa', (e, id) => funcao(id)),
   aoAbrirSolicitacao: funcao => ipcRenderer.on('abrir-solicitacao', (e, id) => funcao(id)),
   informarPendentes: total => ipcRenderer.send('app:pendentes', total),
 
   // usados pela janela da notificação
   aoMostrarAviso: funcao => ipcRenderer.on('aviso:mostrar', (e, dados) => funcao(dados)),
+  aoMostrarChat: funcao => ipcRenderer.on('chat:mostrar', (e, dados) => funcao(dados)),
+  mouseSobreAviso: sobre => ipcRenderer.send('aviso:mouse', sobre),
+  abrirConversaDoAviso: id => ipcRenderer.send('aviso:abrir-conversa', id),
   abrirDoAviso: id => ipcRenderer.send('aviso:abrir', id),
   fecharAviso: () => ipcRenderer.send('aviso:fechar')
 });

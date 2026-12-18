@@ -142,7 +142,7 @@ button, input { font: inherit; color: inherit; }
 .botao.icone-so { width: 40px; padding: 0; justify-content: center; }
 .botao.primario { background: var(--primaria); color: var(--texto-sobre-primaria); border-color: transparent; }
 .botao.primario:hover { background: var(--primaria-400); }
-[data-tema="escuro"] .botao.primario { box-shadow: 0 0 0 4px rgba(var(--primaria-rgb), .12), 0 6px 20px -6px rgba(var(--primaria-rgb), .6); }
+[data-tema="escuro"] .botao.primario { box-shadow: 0 4px 14px -8px rgba(var(--primaria-rgb), .55); }
 .botao.escuro { background: var(--escuro-destaque); color: var(--escuro-destaque-texto); border-color: transparent; }
 .botao.claro-sobre-escuro { background: #FFFFFF; color: #151514; border-color: transparent; }
 

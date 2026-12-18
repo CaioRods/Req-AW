@@ -168,6 +168,21 @@
       notas.forEach(function (f, i) { nota(ctx, f, toque + i * 0.11, 1.2, 0.09); });
       nota(ctx, 82, toque, 0.5, 0.18);
     },
+    // mensagem de chat: "blop" de gota — sobe rápido e volta, sincronizado com o quique do avatar
+    blop: function () {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.08;
+      function gota(inicio, de, para, duracao, volume) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(de, inicio); o.frequency.exponentialRampToValueAtTime(para, inicio + duracao);
+        g.gain.setValueAtTime(0.0001, inicio); g.gain.exponentialRampToValueAtTime(volume, inicio + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, inicio + duracao + 0.06);
+        o.connect(g); g.connect(ctx.destination); o.start(inicio); o.stop(inicio + duracao + 0.1);
+      }
+      gota(t, 240, 760, 0.075, 0.24);
+      gota(t + 0.08, 980, 460, 0.09, 0.08);
+    },
     // mensagem de chat: um "plim" curto
     mensagem: function () {
       var ctx = audio(); if (!ctx) return;

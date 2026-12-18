@@ -17,7 +17,7 @@ insert into public.setores (id, nome, cor, descricao, ordem) values
   ('compras',     'Compras',     'acento',    'Pedidos de compra, cotações e negociação com fornecedores.', 2),
   ('fiscal',      'Fiscal',      'primaria',  'Lançamento de notas, TOPs, impostos e escrituração.', 3),
   ('financeiro',  'Financeiro',  'aviso',     'Pagamentos, boletos, vencimentos e conciliação.', 4),
-  ('recebimento', 'Recebimento', 'terciaria', 'Conferência física, portaria e entrada de mercadorias.', 5),
+  ('recebimento', 'Recebimento', 'ciano',     'Conferência física, portaria e entrada de mercadorias.', 5),
   ('ti',          'TI',          'falha',     'Sistemas, acessos, equipamentos e integrações.', 6)
 on conflict (id) do nothing;
 

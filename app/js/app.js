@@ -36,7 +36,11 @@
     var abertura = comAbertura ? R.Abertura.exibir() : Promise.resolve();
 
     D.iniciar().then(function () {
-      if (nativo) montarSemaforo();
+      lembrarEtapas();
+      if (nativo) {
+        montarSemaforo();
+        if (nativo.aoAbrirConversa) nativo.aoAbrirConversa(function (id) { ui.tela = 'chat'; ui.conversaId = id; R.fecharModal(true); render(); });
+      }
       ligarEventos();
       render();
       abertura.then(function () {
@@ -133,7 +137,7 @@
     }
     return '<aside class="menu-lateral">' +
       '<div class="menu-topo"></div>' +
-      '<div class="marca-app"><span class="logo-app" id="logo-app">' + ic('logo') + '</span><span class="nome">Req<em>AW</em></span></div>' +
+      '<div class="marca-app"><span class="logo-app" id="logo-app">' + ic('logo') + '</span><span class="textos-marca"><span class="nome">Req<em>AW</em></span><span class="apoio">Solicitações</span></span></div>' +
       '<button class="botao primario largo" data-acao="nova-solicitacao" title="Nova solicitação (Ctrl+N)">' + ic('mais') + '<span class="rotulo-menu">Nova solicitação</span></button>' +
       '<nav class="menu" aria-label="Navegação">' +
         item('inicio', 'inicio', 'Início') +
@@ -210,7 +214,7 @@
       corpo = '<div class="login-caixa">' + formularioLogin() + '</div>';
     }
     return '<div class="tela-entrar' + (raiz.classList.contains('navegador') ? ' app' : '') + '" style="display:block">' +
-      '<div class="entrar-topo"><div class="marca-app" style="padding:0' + (nativo ? ';margin-left:76px' : '') + '"><span class="logo-app" id="logo-app">' + ic('logo') + '</span><span class="nome">Req<em>AW</em></span></div>' +
+      '<div class="entrar-topo"><div class="marca-app" style="padding:0' + (nativo ? ';margin-left:76px' : '') + '"><span class="logo-app" id="logo-app">' + ic('logo') + '</span><span class="textos-marca"><span class="nome">Req<em>AW</em></span><span class="apoio">Solicitações</span></span></div>' +
         '<button class="botao-mini" data-acao="tema" data-valor="' + (tema === 'escuro' ? 'claro' : 'escuro') + '" title="Trocar tema">' + ic(tema === 'escuro' ? 'sol' : 'lua', 'icone-sm') + '</button></div>' +
       '<div class="entrar-conteudo">' +
         '<h1>Quem está <em>entrando?</em></h1>' +
@@ -257,7 +261,7 @@
       var origem = setorDe(s.setorOrigem), autor = D.usuario(s.autorId);
       return '<button class="linha-atencao" data-acao="abrir-solic" data-id="' + s.id + '">' +
         '<span class="marcador-prioridade ' + s.prioridade + '"></span>' +
-        '<span class="info"><span class="titulo-linha" style="display:block">' + esc(s.titulo) + '</span>' +
+        '<span class="info-linha"><span class="titulo-linha" style="display:block">' + esc(s.titulo) + '</span>' +
           '<span class="sub"><span class="numero">' + R.numero(s.numero) + '</span>' + R.chipSetor(origem.id) + '<span>' + esc(autor ? R.primeiroNome(autor.nome) : '') + ' · ' + R.quando(s.criadaEm) + '</span></span></span>' +
         R.chipStatus(s.status) + (s.prioridade === 'urgente' || s.prioridade === 'alta' ? R.chipPrioridade(s.prioridade) : '') +
       '</button>';
@@ -716,12 +720,16 @@
   }
 
   // ---------- aviso com a luz ----------
-  function avisarSolicitacao(s) {
-    var autor = D.usuario(s.autorId), setor = D.setor(s.setorOrigem) || {nome: '', cor: 'info'}, p = D.preferencias();
-    var destacada = s.prioridade === 'alta' || s.prioridade === 'urgente';
+  // tipoAviso: nova | andamento | aguardando | resolvida | aberta (reaberta)
+  // a luz tem a cor do setor de quem agiu
+  function avisarSolicitacao(s, tipoAviso, autorId) {
+    tipoAviso = tipoAviso || 'nova';
+    var autor = D.usuario(autorId || s.autorId), p = D.preferencias();
+    var setor = D.setor(autor ? autor.setorId : s.setorOrigem) || {nome: '', cor: 'info'};
+    var destacada = tipoAviso === 'nova' && (s.prioridade === 'alta' || s.prioridade === 'urgente');
     var dados = {
-      id: s.id, numero: R.numero(s.numero), titulo: s.titulo, resumo: s.descricao, tipo: s.tipo,
-      prioridade: s.prioridade, prioridadeNome: destacada ? D.PRIORIDADES[s.prioridade].nome : '', urgente: s.prioridade === 'urgente',
+      id: s.id, numero: R.numero(s.numero), titulo: s.titulo, resumo: tipoAviso === 'nova' ? s.descricao : '', tipo: s.tipo, tipoAviso: tipoAviso,
+      prioridade: s.prioridade, prioridadeNome: destacada ? D.PRIORIDADES[s.prioridade].nome : '', urgente: destacada && s.prioridade === 'urgente',
       autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
       autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
       som: p.som, tema: raiz.getAttribute('data-tema'), feixe: p.feixe
@@ -733,6 +741,36 @@
     }
     // a luz só existe aqui: no aviso da solicitação que chegou
     R.Aviso.mostrar(dados, {som: p.som, aoAbrir: abrirSolicitacao});
+  }
+
+  // ---------- aviso de mensagem: bolha com "blop" ----------
+  function avisarMensagem(c, m) {
+    var autor = D.usuario(m.autorId), setor = setorDe(autor ? autor.setorId : ''), p = D.preferencias();
+    var dados = {
+      conversaId: c.id, texto: m.texto, canal: c.tipo === 'setor' ? setorDe(c.setorId).nome : '',
+      autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
+      autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
+      som: p.som, tema: raiz.getAttribute('data-tema')
+    };
+    var focado = document.hasFocus() && document.visibilityState === 'visible';
+    if (nativo && !focado) { if (p.avisoPC && nativo.notificarChat) nativo.notificarChat(dados); return; }
+    R.Aviso.mensagem(dados, {som: p.som, aoAbrir: function (id) { ui.tela = 'chat'; ui.conversaId = id; R.fecharModal(true); render(); }});
+  }
+
+  // guarda a etapa já vista de cada solicitação para avisar quando mudar
+  var etapaVista = {};
+  function lembrarEtapas() { D.todasSolicitacoes().forEach(function (s) { etapaVista[s.id] = s.status; }); }
+  function aoMudarEtapa(s) {
+    var u = eu(), antes = etapaVista[s.id];
+    etapaVista[s.id] = s.status;
+    if (!u || antes === undefined || antes === s.status) return;
+    var eventos = s.mensagens.filter(function (m) { return m.tipo === 'evento'; });
+    var autorId = s.ultimoAutorId || (eventos.length ? eventos[eventos.length - 1].autorId : null);
+    if (!autorId || autorId === u.id) return;
+    var souOrigem = s.setorOrigem === u.setorId && s.setorDestino !== u.setorId;
+    var souDestino = s.setorDestino === u.setorId;
+    if (souOrigem && (s.status === 'andamento' || s.status === 'aguardando' || s.status === 'resolvida')) avisarSolicitacao(s, s.status, autorId);
+    else if (souDestino && s.status === 'aberta' && antes === 'resolvida') avisarSolicitacao(s, 'aberta', autorId);
   }
 
   // ---------- demonstração (modo local) ----------
@@ -763,6 +801,27 @@
     if (!D.demonstracao() || !eu()) return;
     try { if (sessionStorage.getItem('reqaw:demo-avisou')) return; sessionStorage.setItem('reqaw:demo-avisou', '1'); } catch (e) {}
     setTimeout(function () { if (eu()) simularChegada('alta'); }, 6000);
+    setTimeout(function () {
+      var u = eu(); if (!u) return;
+      var outros = D.usuarios().filter(function (x) { return x.setorId !== u.setorId; });
+      var quem = outros[Math.floor(Math.random() * outros.length)];
+      if (quem) D.receberComo(D.conversaDireta(u.id, quem.id).id, quem, 'Oi! Conseguiu ver aquela nota que te mandei?');
+    }, 16000);
+  }
+  // na demonstração o setor de destino assume e depois resolve o que você pediu
+  function andarDemonstracao(s) {
+    if (!D.demonstracao()) return;
+    var membros = D.membros(s.setorDestino);
+    var quem = membros[Math.floor(Math.random() * membros.length)];
+    if (!quem) return;
+    setTimeout(function () {
+      var atual = D.solicitacao(s.id);
+      if (atual && atual.status === 'aberta') D.atualizarSolicitacao(s.id, {responsavelId: quem.id, status: 'andamento'}, quem, R.primeiroNome(quem.nome) + ' assumiu');
+    }, 5000);
+    setTimeout(function () {
+      var atual = D.solicitacao(s.id);
+      if (atual && atual.status === 'andamento') D.atualizarSolicitacao(s.id, {status: 'resolvida'}, quem, R.primeiroNome(quem.nome) + ' marcou como resolvida');
+    }, 14000);
   }
   function responderDemonstracao(conversa, u) {
     if (!D.demonstracao()) return;
@@ -874,6 +933,8 @@
       if (!dados.setorDestino) { erro.textContent = 'Escolha para qual setor vai a solicitação.'; return; }
       if (!dados.titulo) { erro.textContent = 'Dê um título curto para a solicitação.'; return; }
       var s = D.criarSolicitacao(dados, u);
+      etapaVista[s.id] = s.status;
+      andarDemonstracao(s);
       R.fecharModal();
       ui.tela = 'enviadas'; ui.status = 'abertas'; ui.busca = ''; ui.solicId = s.id;
       render();
@@ -952,7 +1013,12 @@
     D.on('erro', function () { R.toast('Não foi possível salvar', 'Verifique a conexão com o servidor.', {icone: 'alerta'}); });
     D.on('solicitacao:nova', function (ev) {
       var u = eu(), s = ev.solicitacao;
-      if (u && s.setorDestino === u.setorId && s.autorId !== u.id) avisarSolicitacao(s);
+      etapaVista[s.id] = s.status;
+      if (u && s.setorDestino === u.setorId && s.autorId !== u.id) avisarSolicitacao(s, 'nova');
+      agendarRender();
+    });
+    D.on('solicitacao:atualizada', function (ev) {
+      aoMudarEtapa(ev.solicitacao);
       agendarRender();
     });
     D.on('solicitacao:mensagem', function (ev) {
@@ -975,10 +1041,7 @@
       var olhando = ui.tela === 'chat' && ui.conversaId === c.id && document.hasFocus();
       if (minha && !olhando) {
         var autor = D.usuario(m.autorId);
-        if (D.preferencias().som) R.Sons.mensagem();
-        R.toast(c.tipo === 'setor' ? '# ' + (D.setor(c.setorId) || {}).nome : (autor ? autor.nome : 'Mensagem'),
-          (c.tipo === 'setor' && autor ? R.primeiroNome(autor.nome) + ': ' : '') + m.texto,
-          {avatar: R.avatar(autor, 'sm'), aoClicar: function () { ui.tela = 'chat'; ui.conversaId = c.id; render(); }});
+        avisarMensagem(c, m);
       }
       agendarRender();
     });
