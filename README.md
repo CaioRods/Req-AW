@@ -37,13 +37,14 @@ app/               a interface (a MESMA para o PC e para o site na Vercel)
     app.js               telas e ações
   vendor/supabase.js     biblioteca do Supabase (copiada por "npm run preparar")
 supabase/migracoes/001_estrutura.sql   tabelas, segurança (RLS), tempo real e fotos
+supabase/migracoes/002_dados_da_solicitacao.sql   campos de cada tipo (códigos, CFOP, pedido, IPI)
 vercel.json        publica a pasta app/ como site
 ```
 
 ## Ligar o Supabase
 
 1. Crie o projeto no Supabase.
-2. No **SQL Editor**, rode `supabase/migracoes/001_estrutura.sql`.
+2. No **SQL Editor**, rode `supabase/migracoes/001_estrutura.sql` e depois `002_dados_da_solicitacao.sql`.
 3. Em **Settings → API**, copie a *Project URL* e a chave *anon public* para `app/js/config.js` e troque `provedor` para `'supabase'`.
 4. A tela de entrada vira login com e-mail e senha; cada pessoa cria a conta escolhendo o setor.
 

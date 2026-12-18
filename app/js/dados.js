@@ -238,6 +238,7 @@
       var s = {
         id: novoId(), numero: estado.proximoNumero++,
         tipo: dados.tipo, titulo: dados.titulo, descricao: dados.descricao || '',
+        dados: dados.dados || null,   // campos do tipo (ex.: códigos, CFOP, pedido)
         setorOrigem: autor.setorId, setorDestino: dados.setorDestino,
         autorId: autor.id, responsavelId: null,
         status: 'aberta', prioridade: dados.prioridade || 'normal',

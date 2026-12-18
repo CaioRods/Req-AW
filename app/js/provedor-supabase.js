@@ -33,7 +33,7 @@
   function paraTelaSolicitacao(l) {
     return {id: l.id, numero: l.numero, tipo: l.tipo, titulo: l.titulo, descricao: l.descricao || '',
       setorOrigem: l.setor_origem, setorDestino: l.setor_destino, autorId: l.autor_id, responsavelId: l.responsavel_id,
-      status: l.status, prioridade: l.prioridade, nota: {numero: l.nota_numero || '', fornecedor: l.nota_fornecedor || ''},
+      status: l.status, prioridade: l.prioridade, nota: {numero: l.nota_numero || '', fornecedor: l.nota_fornecedor || ''}, dados: l.dados || null,
       criadaEm: ms(l.criada_em), atualizadaEm: ms(l.atualizada_em), ultimoAutorId: l.ultimo_autor_id};
   }
   function paraTelaMensagemSolicitacao(l) {
@@ -130,7 +130,7 @@
       return cliente.from('solicitacoes').insert({
         id: s.id, tipo: s.tipo, titulo: s.titulo, descricao: s.descricao,
         setor_origem: s.setorOrigem, setor_destino: s.setorDestino, autor_id: s.autorId,
-        status: s.status, prioridade: s.prioridade, nota_numero: s.nota.numero, nota_fornecedor: s.nota.fornecedor,
+        status: s.status, prioridade: s.prioridade, nota_numero: s.nota.numero, nota_fornecedor: s.nota.fornecedor, dados: s.dados,
         criada_em: iso(s.criadaEm), atualizada_em: iso(s.atualizadaEm), ultimo_autor_id: s.autorId
       }).select().single().then(function (r) { return paraTelaSolicitacao(verificar(r)); });
     },

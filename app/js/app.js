@@ -12,6 +12,7 @@
   var ui = {
     tela: 'inicio',           // inicio | recebidas | enviadas | chat | setores | perfil
     status: 'abertas',        // abertas | resolvidas | todas (lista de solicitações)
+    copiados: (function () { try { return JSON.parse(localStorage.getItem('reqaw:copiados')) || {}; } catch (e) { return {}; } })(),
     busca: '',
     solicId: null,
     conversaId: null,
@@ -496,6 +497,7 @@
         '<div class="rota">' + R.avatar(autor, 'xs') + '<b style="color:var(--texto);font-weight:500">' + esc(autor ? autor.nome : '—') + '</b>' +
           R.chipSetor(s.setorOrigem) + ic('seta-dir', 'icone-sm') + R.chipSetor(s.setorDestino) + '<span>· ' + R.quando(s.criadaEm) + '</span></div>' +
         etapas(s) + proximoPasso(s, u) +
+        R.TiposSolicitacao.detalheHTML(s, (ui.copiados[s.id] || {})) +
         (s.descricao ? '<p class="descricao-solic">' + esc(s.descricao) + '</p>' : '') +
         '<div class="ficha">' +
           '<div><span>Responsável</span><b>' + (responsavel ? esc(responsavel.nome) : 'Ninguém ainda') + '</b></div>' +
@@ -648,6 +650,27 @@
       '<label class="campo inteiro"><span>Sobre você</span><textarea class="entrada" name="sobre" maxlength="300" placeholder="O que você faz, quando falar com você…">' + esc(p.sobre) + '</textarea></label>' +
     '</div>';
   }
+  // cópia para a área de transferência (com reserva para navegadores antigos)
+  function copiarTexto(texto) {
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texto).catch(function () { copiarAntigo(texto); }); return; }
+    copiarAntigo(texto);
+  }
+  function copiarAntigo(texto) {
+    var area = document.createElement('textarea');
+    area.value = texto; area.style.position = 'fixed'; area.style.opacity = '0';
+    document.body.appendChild(area); area.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    area.remove();
+  }
+  // lembra o que cada um já copiou (por solicitação, neste aparelho)
+  function marcarCopiado(solicId, chaves) {
+    if (!solicId) return;
+    var mapa = ui.copiados[solicId] = ui.copiados[solicId] || {};
+    chaves.forEach(function (c) { mapa[c] = true; });
+    try { localStorage.setItem('reqaw:copiados', JSON.stringify(ui.copiados)); } catch (e) {}
+    render();
+  }
+
   function lerFormulario(form) {
     var dados = {};
     Array.prototype.forEach.call(form.elements, function (el) { if (el.name) dados[el.name] = el.value.trim(); });
@@ -714,6 +737,33 @@
       '<button class="mais-opcoes" data-acao="fechar-modal" title="Fechar (Esc)">' + ic('fechar') + '</button></div>';
   }
 
+  // passo 2: o que pedir ao setor escolhido
+  function areaTipo(setorId, tipoId) {
+    if (!setorId) return '<span><i class="passo-numero">2</i>O que você precisa?</span><p class="dica-passo">Escolha o setor acima para ver o que dá para pedir.</p><input type="hidden" name="tipoId" value="">';
+    return '<span><i class="passo-numero">2</i>O que você precisa do ' + esc(setorDe(setorId).nome) + '?</span>' +
+      '<div class="escolha-tipos">' + R.TiposSolicitacao.escolhaHTML(setorId, tipoId) + '</div><input type="hidden" name="tipoId" value="' + esc(tipoId || '') + '">';
+  }
+  // passo 3: os campos do tipo escolhido ("Outros" = título e detalhes livres)
+  function areaCampos(setorId, tipoId) {
+    var tipo = R.TiposSolicitacao.obter(setorId, tipoId);
+    if (!tipo) return '';
+    var opc = ' <i class="opcional">(opcional)</i>';
+    if (tipo.livre) {
+      return '<span><i class="passo-numero">3</i>Descreva o pedido</span><div class="formulario sub-formulario">' +
+        '<label class="campo inteiro"><span>Título</span><input class="entrada" name="titulo" maxlength="120" placeholder="Ex.: NCM errado no produto 10452"></label>' +
+        '<label class="campo inteiro"><span>Detalhes' + opc + '</span><textarea class="entrada" name="descricao" maxlength="2000" placeholder="O que está acontecendo e o que você precisa que façam…"></textarea></label>' +
+        '<label class="campo"><span>Nº da nota' + opc + '</span><input class="entrada" name="notaNumero" maxlength="20"></label>' +
+        '<label class="campo"><span>Fornecedor' + opc + '</span><input class="entrada" name="notaFornecedor" maxlength="120"></label></div>';
+    }
+    return '<span><i class="passo-numero">3</i>' + esc(tipo.nome) + '</span><div class="formulario sub-formulario">' + R.TiposSolicitacao.camposHTML(tipo) +
+      '<label class="campo inteiro"><span>Observação' + opc + '</span><textarea class="entrada" name="descricao" rows="2" maxlength="2000" placeholder="Algo a mais que eles precisem saber?"></textarea></label></div>';
+  }
+  function trocarArea(id, html) {
+    var el = document.getElementById(id); if (!el) return;
+    el.innerHTML = html;
+    el.classList.remove('surgindo'); void el.offsetWidth; el.classList.add('surgindo');
+  }
+
   function abrirNovaSolicitacao(setorPadrao) {
     var u = eu(); if (!u) return;
     var setores = D.setores().filter(function (s) { return s.id !== u.setorId; });
@@ -724,14 +774,11 @@
           return '<button type="button" class="cor-' + s.cor + (s.id === setorPadrao ? ' ativo' : '') + '" data-acao="escolher-setor" data-valor="' + s.id + '">' +
             '<b><i class="ponto-setor"></i>' + esc(s.nome) + '</b><span>' + esc(s.descricao || '') + '</span></button>';
         }).join('') + '</div><input type="hidden" name="setorDestino" value="' + esc(setorPadrao || '') + '"></div>' +
-        '<label class="campo inteiro"><span><i class="passo-numero">2</i>O que você precisa?</span><input class="entrada" name="titulo" required maxlength="120" placeholder="Ex.: NCM errado no produto 10452" autofocus></label>' +
-        '<label class="campo"><span>Tipo</span><select class="entrada" name="tipo">' + D.TIPOS.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
-        '<div class="campo"><span>Urgência</span><div class="segmentado" style="display:flex">' + ['baixa', 'normal', 'alta', 'urgente'].map(function (p) {
+        '<div class="campo inteiro" id="area-tipo">' + areaTipo(setorPadrao, null) + '</div>' +
+        '<div class="campo inteiro" id="area-campos"></div>' +
+        '<div class="campo inteiro"><span>Urgência</span><div class="segmentado" style="display:flex">' + ['baixa', 'normal', 'alta', 'urgente'].map(function (p) {
           return '<button type="button" style="flex:1" data-acao="escolher-prioridade" data-valor="' + p + '" class="' + (p === 'normal' ? 'ativo' : '') + '">' + D.PRIORIDADES[p].nome + '</button>';
         }).join('') + '</div><input type="hidden" name="prioridade" value="normal"></div>' +
-        '<label class="campo inteiro"><span><i class="passo-numero">3</i>Detalhes <i style="font-style:normal;color:var(--texto-fraco);font-weight:400">(opcional)</i></span><textarea class="entrada" name="descricao" maxlength="2000" placeholder="O que está acontecendo e o que você precisa que façam…"></textarea></label>' +
-        '<label class="campo"><span>Nº da nota <i style="font-style:normal;color:var(--texto-fraco);font-weight:400">(opcional)</i></span><input class="entrada" name="notaNumero" maxlength="20"></label>' +
-        '<label class="campo"><span>Fornecedor <i style="font-style:normal;color:var(--texto-fraco);font-weight:400">(opcional)</i></span><input class="entrada" name="notaFornecedor" maxlength="120"></label>' +
       '</div>' +
       '<p class="erro-form" style="color:var(--erro);margin:12px 0 0;min-height:1em"></p>' +
       '<div class="modal-rodape"><button type="button" class="botao" data-acao="fechar-modal">Cancelar</button>' +
@@ -810,7 +857,7 @@
     var setor = D.setor(autor ? autor.setorId : s.setorOrigem) || {nome: '', cor: 'info'};
     var destacada = tipoAviso === 'nova' && (s.prioridade === 'alta' || s.prioridade === 'urgente');
     var dados = {
-      id: s.id, numero: R.numero(s.numero), titulo: s.titulo, resumo: tipoAviso === 'nova' ? s.descricao : '', tipo: s.tipo, tipoAviso: tipoAviso,
+      id: s.id, numero: R.numero(s.numero), titulo: s.titulo, resumo: tipoAviso === 'nova' ? (R.TiposSolicitacao.resumo(s) || s.descricao) : '', tipo: s.tipo, tipoAviso: tipoAviso,
       prioridade: s.prioridade, prioridadeNome: destacada ? D.PRIORIDADES[s.prioridade].nome : '', urgente: destacada && s.prioridade === 'urgente',
       autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
       autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
@@ -997,6 +1044,32 @@
       case 'escolher-setor':
         alvo.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('ativo', b === alvo); });
         alvo.closest('.campo').querySelector('input[name=setorDestino]').value = valor;
+        trocarArea('area-tipo', areaTipo(valor, null));
+        trocarArea('area-campos', '');
+        break;
+      case 'escolher-tipo':
+        alvo.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('ativo', b === alvo); });
+        alvo.closest('.campo').querySelector('input[name=tipoId]').value = valor;
+        var setorEscolhido = alvo.closest('form').querySelector('input[name=setorDestino]').value;
+        trocarArea('area-campos', areaCampos(setorEscolhido, valor));
+        var primeiroCampo = document.querySelector('#area-campos input, #area-campos textarea');
+        if (primeiroCampo) primeiroCampo.focus();
+        break;
+      case 'tipo-linha-mais':
+        var formTipo = alvo.closest('form');
+        R.TiposSolicitacao.adicionarLinha(alvo, formTipo.querySelector('input[name=setorDestino]').value, formTipo.querySelector('input[name=tipoId]').value);
+        break;
+      case 'tipo-linha-menos': R.TiposSolicitacao.removerLinha(alvo); break;
+      case 'copiar':
+        copiarTexto(alvo.getAttribute('data-texto'));
+        marcarCopiado(ui.solicId, [alvo.getAttribute('data-chave')]);
+        R.toast('Copiado', alvo.getAttribute('data-texto'), {icone: 'check'});
+        break;
+      case 'copiar-todos':
+        copiarTexto(alvo.getAttribute('data-texto'));
+        marcarCopiado(ui.solicId, alvo.getAttribute('data-chaves').split('|'));
+        var qtd = alvo.getAttribute('data-texto').split('\n').length;
+        R.toast(qtd + (qtd === 1 ? ' código copiado' : ' códigos copiados'), 'Um por linha, pronto para colar.', {icone: 'check'});
         break;
       case 'escolher-prioridade':
         alvo.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('ativo', b === alvo); });
@@ -1043,7 +1116,19 @@
     } else if (tipo === 'nova-solicitacao') {
       var erro = form.querySelector('.erro-form');
       if (!dados.setorDestino) { erro.textContent = 'Escolha para qual setor vai a solicitação.'; return; }
-      if (!dados.titulo) { erro.textContent = 'Dê um título curto para a solicitação.'; return; }
+      var tipoEscolhido = R.TiposSolicitacao.obter(dados.setorDestino, dados.tipoId);
+      if (!tipoEscolhido) { erro.textContent = 'Escolha o que você precisa.'; return; }
+      dados.tipo = tipoEscolhido.nome;
+      if (tipoEscolhido.livre) {
+        if (!dados.titulo) { erro.textContent = 'Dê um título curto para a solicitação.'; return; }
+      } else {
+        var lido = R.TiposSolicitacao.ler(form, tipoEscolhido);
+        if (lido.erro) { erro.textContent = lido.erro; return; }
+        dados.titulo = R.TiposSolicitacao.titulo(tipoEscolhido, lido.valores);
+        dados.dados = {tipoId: tipoEscolhido.id, valores: lido.valores};
+        if (lido.valores.nota) dados.notaNumero = lido.valores.nota;
+        if (lido.valores.empresa) dados.notaFornecedor = lido.valores.empresa;
+      }
       var s = D.criarSolicitacao(dados, u);
       etapaVista[s.id] = s.status;
       andarDemonstracao(s);
