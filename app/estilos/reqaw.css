@@ -1050,3 +1050,14 @@ kbd {
 .botao.primario:active { transform: none; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) { .etapa.atual i::before { animation: none; } }
+
+/* ==========================================================================
+   Estrela viva: a estrela do menu dá para pegar, jogar e quebrar (estrela-viva.js)
+   ========================================================================== */
+.tela-estrela { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2147483000; }
+.menu-lateral .logo-app { cursor: grab; touch-action: none; }
+.menu-lateral .logo-app svg { transition: transform 320ms cubic-bezier(.34, 1.56, .64, 1); }
+.menu-lateral .logo-app:hover svg { transform: rotate(-14deg) scale(1.12); }
+.estrela-viva .menu-lateral .logo-app svg { visibility: hidden; }
+.estrela-quebrada .menu-lateral .logo-app::before { animation: none; opacity: .18; transition: opacity 600ms; }
+.arrastando-estrela, .arrastando-estrela * { cursor: grabbing !important; }

@@ -211,6 +211,39 @@
       gota(t, 240, 760, 0.075, 0.24);
       gota(t + 0.08, 980, 460, 0.09, 0.08);
     },
+    // estrela do menu (brincadeira): cada gesto tem um som curtinho
+    estrela: function (tipo, forca) {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.01, f = forca == null ? 0.5 : forca;
+      function deslizar(de, para, duracao, volume, forma, atraso) {
+        var o = ctx.createOscillator(), g = ctx.createGain(), t0 = t + (atraso || 0);
+        o.type = forma || 'sine';
+        o.frequency.setValueAtTime(de, t0); o.frequency.exponentialRampToValueAtTime(para, t0 + duracao);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(volume, t0 + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao + 0.05);
+        o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + duracao + 0.1);
+      }
+      function chiado(duracao, volume, filtro, de, para, atraso) {
+        var r = ruido(ctx, duracao + 0.05), fl = ctx.createBiquadFilter(), g = ctx.createGain(), t0 = t + (atraso || 0);
+        fl.type = filtro; fl.Q.value = 1.2;
+        fl.frequency.setValueAtTime(de, t0); fl.frequency.exponentialRampToValueAtTime(para, t0 + duracao);
+        g.gain.setValueAtTime(volume, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+        r.connect(fl); fl.connect(g); g.connect(ctx.destination); r.start(t0); r.stop(t0 + duracao + 0.05);
+      }
+      if (tipo === 'pegar') deslizar(420, 880, 0.09, 0.07);
+      else if (tipo === 'cutucar') { deslizar(260, 620, 0.07, 0.12, 'triangle'); deslizar(620, 300, 0.16, 0.06, 'sine', 0.07); }
+      else if (tipo === 'girar') [1046.5, 1318.5, 1568, 2093].forEach(function (fr, i) { nota(ctx, fr, t + i * 0.05, 0.3, 0.035); });
+      else if (tipo === 'jogar') chiado(0.4, 0.05 + 0.08 * f, 'bandpass', 700, 3200);
+      else if (tipo === 'voltar') { chiado(0.5, 0.04 + 0.04 * f, 'bandpass', 3000, 900); [1568, 2093].forEach(function (fr, i) { nota(ctx, fr, t + 0.25 + i * 0.07, 0.4, 0.025); }); }
+      else if (tipo === 'pousar') { deslizar(500, 240, 0.08, 0.06, 'triangle'); nota(ctx, 1318.5, t + 0.02, 0.35, 0.025); }
+      else if (tipo === 'quicar') { deslizar(180, 70, 0.14, 0.12 + 0.18 * f); chiado(0.06, 0.08 * f + 0.01, 'lowpass', 1400, 400); }
+      else if (tipo === 'trincar') { deslizar(150, 55, 0.18, 0.28); chiado(0.16, 0.22 + 0.15 * f, 'highpass', 2600, 5200); [2637, 3520, 2960].forEach(function (fr, i) { nota(ctx, fr, t + 0.02 + i * 0.03, 0.18, 0.03); }); }
+      else if (tipo === 'estourar') { deslizar(120, 36, 0.6, 0.4); chiado(0.6, 0.35, 'lowpass', 6000, 300); for (var i = 0; i < 10; i++) nota(ctx, 2200 + Math.random() * 2800, t + 0.05 + Math.random() * 0.5, 0.12, 0.02); }
+      else if (tipo === 'tilintar') nota(ctx, 2400 + Math.random() * 2400, t, 0.1, 0.012 + 0.02 * f);
+      else if (tipo === 'brilhar') { [1318.5, 1568, 1975.5, 2637, 3136].forEach(function (fr, i) { nota(ctx, fr, t + i * 0.13, 0.9, 0.022); }); chiado(1.4, 0.02, 'bandpass', 2000, 7000); }
+      else if (tipo === 'reviver') { nota(ctx, 82, t, 0.5, 0.16); [523.25, 659.25, 783.99, 1046.5, 1568].forEach(function (fr, i) { nota(ctx, fr, t + 0.03 + i * 0.06, 1.1, 0.05); }); }
+      else if (tipo === 'tonto') { deslizar(700, 350, 0.25, 0.05); deslizar(560, 300, 0.25, 0.04, 'sine', 0.2); }
+    },
     // solicitação resolvida: arpejo maior subindo (dó, mi, sol, dó)
     sucesso: function () {
       var ctx = audio(); if (!ctx) return;
