@@ -33,17 +33,17 @@
   function paraTelaSolicitacao(l) {
     return {id: l.id, numero: l.numero, tipo: l.tipo, titulo: l.titulo, descricao: l.descricao || '',
       setorOrigem: l.setor_origem, setorDestino: l.setor_destino, autorId: l.autor_id, responsavelId: l.responsavel_id,
-      status: l.status, prioridade: l.prioridade, nota: {numero: l.nota_numero || '', fornecedor: l.nota_fornecedor || ''}, dados: l.dados || null,
+      status: l.status, prioridade: l.prioridade, nota: {numero: l.nota_numero || '', fornecedor: l.nota_fornecedor || ''}, dados: l.dados || null, anexos: l.anexos || [],
       criadaEm: ms(l.criada_em), atualizadaEm: ms(l.atualizada_em), ultimoAutorId: l.ultimo_autor_id};
   }
   function paraTelaMensagemSolicitacao(l) {
-    return {id: l.id, solicitacaoId: l.solicitacao_id, autorId: l.autor_id, tipo: l.tipo, texto: l.texto, em: ms(l.criada_em)};
+    return {id: l.id, solicitacaoId: l.solicitacao_id, autorId: l.autor_id, tipo: l.tipo, texto: l.texto || '', anexos: l.anexos || undefined, em: ms(l.criada_em)};
   }
   function paraTelaConversa(l) {
     return {id: l.id, tipo: l.tipo, setorId: l.setor_id, participantes: l.participantes || [], criadaEm: ms(l.criada_em)};
   }
   function paraTelaMensagem(l) {
-    return {id: l.id, conversaId: l.conversa_id, autorId: l.autor_id, texto: l.texto, em: ms(l.criada_em)};
+    return {id: l.id, conversaId: l.conversa_id, autorId: l.autor_id, texto: l.texto || '', anexos: l.anexos || undefined, em: ms(l.criada_em)};
   }
 
   // ---------- conversões tela → banco ----------
@@ -122,17 +122,35 @@
     canal.subscribe();
   }
 
+  // ---------- imagens anexadas ----------
+  // sobe para o Storage (balde "anexos", pasta do autor) as que ainda são dataURL
+  // e troca o endereço pelo público; o objeto é atualizado no lugar
+  function subirAnexos(lista, autorId, prefixo) {
+    if (!lista || !lista.length) return Promise.resolve(lista || []);
+    return Promise.all(lista.map(function (a, i) {
+      if (!/^data:/.test(a.url)) return a;
+      return fetch(a.url).then(function (r) { return r.blob(); }).then(function (blob) {
+        var caminho = autorId + '/' + prefixo + '-' + i + '.jpg';
+        return cliente.storage.from('anexos').upload(caminho, blob, {upsert: true, contentType: 'image/jpeg'}).then(function (r) {
+          verificar(r);
+          a.url = cliente.storage.from('anexos').getPublicUrl(caminho).data.publicUrl;
+          return a;
+        });
+      });
+    }));
+  }
+
   // ---------- gravações ----------
   var acoes = {
     criarPerfil: function (u) { return cliente.from('perfis').upsert(paraBancoPerfil(u)).then(verificar); },
     salvarPerfil: function (u) { return cliente.from('perfis').upsert(paraBancoPerfil(u)).then(verificar); },
     criarSolicitacao: function (s) {
-      return cliente.from('solicitacoes').insert({
+      return subirAnexos(s.anexos, s.autorId, s.id).then(function () { return cliente.from('solicitacoes').insert({
         id: s.id, tipo: s.tipo, titulo: s.titulo, descricao: s.descricao,
         setor_origem: s.setorOrigem, setor_destino: s.setorDestino, autor_id: s.autorId,
-        status: s.status, prioridade: s.prioridade, nota_numero: s.nota.numero, nota_fornecedor: s.nota.fornecedor, dados: s.dados,
+        status: s.status, prioridade: s.prioridade, nota_numero: s.nota.numero, nota_fornecedor: s.nota.fornecedor, dados: s.dados, anexos: s.anexos || [],
         criada_em: iso(s.criadaEm), atualizada_em: iso(s.atualizadaEm), ultimo_autor_id: s.autorId
-      }).select().single().then(function (r) { return paraTelaSolicitacao(verificar(r)); });
+      }).select().single(); }).then(function (r) { return paraTelaSolicitacao(verificar(r)); });
     },
     atualizarSolicitacao: function (d) {
       var mudancas = {atualizada_em: iso(d.solicitacao.atualizadaEm), ultimo_autor_id: d.solicitacao.ultimoAutorId};
@@ -146,8 +164,10 @@
     responderSolicitacao: function (d) { return acoes.inserirMensagemSolicitacao(d.mensagem); },
     inserirMensagemSolicitacao: function (m) {
       // o gatilho do banco atualiza "atualizada_em" e "ultimo_autor_id" da solicitação
-      return cliente.from('solicitacao_mensagens').insert({
-        id: m.id, solicitacao_id: m.solicitacaoId, autor_id: m.autorId, tipo: m.tipo, texto: m.texto, criada_em: iso(m.em)
+      return subirAnexos(m.anexos, m.autorId, m.id).then(function () {
+        return cliente.from('solicitacao_mensagens').insert({
+          id: m.id, solicitacao_id: m.solicitacaoId, autor_id: m.autorId, tipo: m.tipo, texto: m.texto, anexos: m.anexos || null, criada_em: iso(m.em)
+        });
       }).then(verificar);
     },
     marcarSolicitacaoLida: function (d) {
@@ -160,8 +180,10 @@
       return cliente.from('conversas').upsert({id: c.id, tipo: c.tipo, setor_id: c.setorId || null, participantes: c.participantes, criada_em: iso(c.criadaEm)}).then(verificar);
     },
     enviarMensagem: function (d) {
-      return cliente.from('mensagens').insert({
-        id: d.mensagem.id, conversa_id: d.conversa.id, autor_id: d.mensagem.autorId, texto: d.mensagem.texto, criada_em: iso(d.mensagem.em)
+      return subirAnexos(d.mensagem.anexos, d.mensagem.autorId, d.mensagem.id).then(function () {
+        return cliente.from('mensagens').insert({
+          id: d.mensagem.id, conversa_id: d.conversa.id, autor_id: d.mensagem.autorId, texto: d.mensagem.texto, anexos: d.mensagem.anexos || null, criada_em: iso(d.mensagem.em)
+        });
       }).then(verificar);
     }
   };

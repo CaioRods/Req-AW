@@ -499,6 +499,7 @@
         etapas(s) + proximoPasso(s, u) +
         R.TiposSolicitacao.detalheHTML(s, (ui.copiados[s.id] || {})) +
         (s.descricao ? '<p class="descricao-solic">' + esc(s.descricao) + '</p>' : '') +
+        (s.anexos && s.anexos.length ? '<div class="secao-titulo">Imagens anexadas</div>' + R.Anexos.galeriaHTML(s.anexos, 's:' + s.id) : '') +
         '<div class="ficha">' +
           '<div><span>Responsável</span><b>' + (responsavel ? esc(responsavel.nome) : 'Ninguém ainda') + '</b></div>' +
           '<div><span>Nota</span><b>' + esc(s.nota.numero || '—') + '</b></div>' +
@@ -525,7 +526,8 @@
         (minha ? '' : R.avatar(autor, 'xs')) +
         '<div class="bolha">' +
           (!minha && !seguida && mostrarAutor ? '<div class="autor">' + esc(autor ? autor.nome : '—') + '</div>' : '') +
-          '<span class="mensagem-texto">' + esc(m.texto) + '</span><span class="hora">' + R.hora(m.em) + '</span>' +
+          R.Anexos.galeriaHTML(m.anexos, 'm:' + m.id) +
+          (m.texto ? '<span class="mensagem-texto">' + esc(m.texto) + '</span>' : '') + '<span class="hora">' + R.hora(m.em) + '</span>' +
         '</div></div>';
       anterior = m;
     });
@@ -536,10 +538,11 @@
   }
   function compositor(alvo, dica) {
     var id = 'compositor-' + alvo.replace(/[^a-z0-9-]/gi, '-');
-    return '<form class="compositor" data-form="enviar" data-alvo="' + alvo + '">' +
+    return '<div class="zona-compositor" data-zona-anexo="' + alvo + '">' + R.Anexos.pendentesHTML(alvo) +
+      '<form class="compositor" data-form="enviar" data-alvo="' + alvo + '">' + R.Anexos.botaoHTML(alvo) +
       '<textarea id="' + id + '" rows="1" data-auto data-rascunho="' + alvo + '" placeholder="' + esc(dica) + '">' + esc(ui.rascunhos[alvo] || '') + '</textarea>' +
       '<button class="botao icone-so primario" type="submit" title="Enviar (Enter)">' + ic('enviar') + '</button></form>' +
-      '<div class="dica-compositor">Enter envia · Shift+Enter pula linha</div>';
+      '<div class="dica-compositor">Enter envia · Shift+Enter pula linha · Ctrl+V cola imagem</div></div>';
   }
 
   // ==========================================================================
@@ -559,7 +562,7 @@
     var previa = '';
     if (ultima) {
       var autor = D.usuario(ultima.autorId);
-      previa = (ultima.autorId === u.id ? 'Você: ' : (c.tipo === 'setor' && autor ? R.primeiroNome(autor.nome) + ': ' : '')) + ultima.texto;
+      previa = (ultima.autorId === u.id ? 'Você: ' : (c.tipo === 'setor' && autor ? R.primeiroNome(autor.nome) + ': ' : '')) + (ultima.texto || (ultima.anexos && ultima.anexos.length ? 'Imagem' : ''));
     }
     return '<button class="item-conversa' + (ativo ? ' ativo' : '') + (naoLidas ? ' nao-lida' : '') + '" data-acao="abrir-conversa" data-id="' + c.id + '">' +
       iconeConversa(c, u) +
@@ -758,6 +761,10 @@
     return '<span><i class="passo-numero">3</i>' + esc(tipo.nome) + '</span><div class="formulario sub-formulario">' + R.TiposSolicitacao.camposHTML(tipo) +
       '<label class="campo inteiro"><span>Observação' + opc + '</span><textarea class="entrada" name="descricao" rows="2" maxlength="2000" placeholder="Algo a mais que eles precisem saber?"></textarea></label></div>';
   }
+  function areaAnexosNova() {
+    return '<span>Imagens <i class="opcional">(opcional) — anexe, cole com Ctrl+V ou arraste</i></span>' +
+      '<div class="anexos-nova">' + R.Anexos.pendentesHTML('nova') + R.Anexos.botaoHTML('nova', 'Anexar imagem') + '</div>';
+  }
   function trocarArea(id, html) {
     var el = document.getElementById(id); if (!el) return;
     el.innerHTML = html;
@@ -766,16 +773,18 @@
 
   function abrirNovaSolicitacao(setorPadrao) {
     var u = eu(); if (!u) return;
+    R.Anexos.limpar('nova');
     var setores = D.setores().filter(function (s) { return s.id !== u.setorId; });
     R.abrirModal(
       cabecalhoModal('enviar', 'Nova solicitação') +
-      '<form data-form="nova-solicitacao"><div class="formulario">' +
+      '<form data-form="nova-solicitacao" data-zona-anexo="nova"><div class="formulario">' +
         '<div class="campo inteiro"><span><i class="passo-numero">1</i>Para qual setor?</span><div class="escolha-setores">' + setores.map(function (s) {
           return '<button type="button" class="cor-' + s.cor + (s.id === setorPadrao ? ' ativo' : '') + '" data-acao="escolher-setor" data-valor="' + s.id + '">' +
             '<b><i class="ponto-setor"></i>' + esc(s.nome) + '</b><span>' + esc(s.descricao || '') + '</span></button>';
         }).join('') + '</div><input type="hidden" name="setorDestino" value="' + esc(setorPadrao || '') + '"></div>' +
         '<div class="campo inteiro" id="area-tipo">' + areaTipo(setorPadrao, null) + '</div>' +
         '<div class="campo inteiro" id="area-campos"></div>' +
+        '<div class="campo inteiro" id="area-anexos">' + areaAnexosNova() + '</div>' +
         '<div class="campo inteiro"><span>Urgência</span><div class="segmentado" style="display:flex">' + ['baixa', 'normal', 'alta', 'urgente'].map(function (p) {
           return '<button type="button" style="flex:1" data-acao="escolher-prioridade" data-valor="' + p + '" class="' + (p === 'normal' ? 'ativo' : '') + '">' + D.PRIORIDADES[p].nome + '</button>';
         }).join('') + '</div><input type="hidden" name="prioridade" value="normal"></div>' +
@@ -876,7 +885,7 @@
   function avisarMensagem(c, m) {
     var autor = D.usuario(m.autorId), setor = setorDe(autor ? autor.setorId : ''), p = D.preferencias();
     var dados = {
-      conversaId: c.id, texto: m.texto, canal: c.tipo === 'setor' ? setorDe(c.setorId).nome : '',
+      conversaId: c.id, texto: m.texto || (m.anexos && m.anexos.length ? (m.anexos.length === 1 ? 'Enviou uma imagem' : 'Enviou ' + m.anexos.length + ' imagens') : ''), canal: c.tipo === 'setor' ? setorDe(c.setorId).nome : '',
       autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
       autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
       som: p.som && !ocupado(), tema: raiz.getAttribute('data-tema')
@@ -975,6 +984,10 @@
     // foto: escuta direto no campo, porque o redesenho ao voltar do seletor de arquivos
     // tiraria o campo da página antes do "change" chegar ao documento
     if (alvo && alvo.tagName === 'INPUT' && alvo.getAttribute('data-acao') === 'foto') { alvo.onchange = trocarFoto; return; }
+    if (alvo && alvo.tagName === 'INPUT' && alvo.getAttribute('data-acao') === 'anexar') {
+      alvo.onchange = function () { R.Anexos.adicionar(this.getAttribute('data-alvo-anexo'), this.files); this.value = ''; };
+      return;
+    }
     if (!alvo || alvo.tagName === 'INPUT') return;
     var acao = alvo.getAttribute('data-acao'), valor = alvo.getAttribute('data-valor'), id = alvo.getAttribute('data-id');
     var u = eu();
@@ -1059,6 +1072,8 @@
         var formTipo = alvo.closest('form');
         R.TiposSolicitacao.adicionarLinha(alvo, formTipo.querySelector('input[name=setorDestino]').value, formTipo.querySelector('input[name=tipoId]').value);
         break;
+      case 'remover-anexo': R.Anexos.remover(alvo.getAttribute('data-alvo-anexo'), +valor); break;
+      case 'ver-imagem': R.Anexos.abrirDaGaleria(alvo.getAttribute('data-chave'), valor); break;
       case 'tipo-linha-menos': R.TiposSolicitacao.removerLinha(alvo); break;
       case 'copiar':
         copiarTexto(alvo.getAttribute('data-texto'));
@@ -1102,23 +1117,26 @@
     var tipo = form.getAttribute('data-form'), u = eu(), dados = lerFormulario(form);
     if (tipo === 'enviar') {
       var alvo = form.getAttribute('data-alvo'), campo = form.querySelector('textarea'), texto = campo.value;
-      if (!texto.trim()) return;
+      var anexos = R.Anexos.pendentes(alvo).slice();
+      if (!texto.trim() && !anexos.length) return;
+      R.Anexos.limpar(alvo);
       ui.rascunhos[alvo] = '';
       campo.value = '';
       var partes = alvo.split(':');
       if (partes[0] === 'solic') {
         var sr = D.solicitacao(partes[1]);
-        D.responderSolicitacao(partes[1], u, texto);
+        D.responderSolicitacao(partes[1], u, texto, anexos);
         // quem pediu respondeu o que faltava: a solicitação volta a andar
         if (sr && sr.status === 'aguardando' && sr.setorOrigem === u.setorId) D.atualizarSolicitacao(sr.id, {status: 'andamento'}, u, R.primeiroNome(u.nome) + ' respondeu · voltou para em andamento');
       }
-      else { D.enviarMensagem(partes[1], u, texto); responderDemonstracao(D.conversa(partes[1]), u); }
+      else { D.enviarMensagem(partes[1], u, texto, anexos); responderDemonstracao(D.conversa(partes[1]), u); }
     } else if (tipo === 'nova-solicitacao') {
       var erro = form.querySelector('.erro-form');
       if (!dados.setorDestino) { erro.textContent = 'Escolha para qual setor vai a solicitação.'; return; }
       var tipoEscolhido = R.TiposSolicitacao.obter(dados.setorDestino, dados.tipoId);
       if (!tipoEscolhido) { erro.textContent = 'Escolha o que você precisa.'; return; }
       dados.tipo = tipoEscolhido.nome;
+      dados.anexos = R.Anexos.pendentes('nova').slice();
       if (tipoEscolhido.livre) {
         if (!dados.titulo) { erro.textContent = 'Dê um título curto para a solicitação.'; return; }
       } else {
@@ -1130,6 +1148,7 @@
         if (lido.valores.empresa) dados.notaFornecedor = lido.valores.empresa;
       }
       var s = D.criarSolicitacao(dados, u);
+      R.Anexos.limpar('nova');
       etapaVista[s.id] = s.status;
       andarDemonstracao(s);
       R.fecharModal();
@@ -1199,6 +1218,10 @@
 
   function ligarEventos() {
     vigiarPresenca();
+    R.Anexos.aoMudar = function (alvo) {
+      if (alvo === 'nova') { var area = document.getElementById('area-anexos'); if (area) area.innerHTML = areaAnexosNova(); return; }
+      agendarRender();
+    };
     document.addEventListener('click', aoClicar);
     document.addEventListener('submit', aoEnviar);
     document.addEventListener('input', function (e) {
@@ -1231,7 +1254,10 @@
 
     D.on('mudou', agendarRender);
     D.on('preferencias', function (p) { R.Temas.aplicar(p); agendarRender(); });
-    D.on('erro', function () { R.toast('Não foi possível salvar', 'Verifique a conexão com o servidor.', {icone: 'alerta'}); });
+    D.on('erro', function (ev) {
+      var semEspaco = ev && ev.erro && /armazenamento/.test(ev.erro.message || '');
+      R.toast('Não foi possível salvar', semEspaco ? 'Sem espaço neste aparelho: no modo de demonstração as imagens ocupam o armazenamento local.' : 'Verifique a conexão com o servidor.', {icone: 'alerta'});
+    });
     D.on('solicitacao:nova', function (ev) {
       var u = eu(), s = ev.solicitacao;
       etapaVista[s.id] = s.status;

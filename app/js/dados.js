@@ -239,6 +239,7 @@
         id: novoId(), numero: estado.proximoNumero++,
         tipo: dados.tipo, titulo: dados.titulo, descricao: dados.descricao || '',
         dados: dados.dados || null,   // campos do tipo (ex.: códigos, CFOP, pedido)
+        anexos: dados.anexos && dados.anexos.length ? dados.anexos : [],   // imagens
         setorOrigem: autor.setorId, setorDestino: dados.setorDestino,
         autorId: autor.id, responsavelId: null,
         status: 'aberta', prioridade: dados.prioridade || 'normal',
@@ -270,10 +271,12 @@
       emitir('mudou', {tipo: 'solicitacao'});
       gravar('atualizarSolicitacao', {solicitacao: s, mudancas: mudancas, evento: evento});
     },
-    responderSolicitacao: function (id, autor, texto) {
+    responderSolicitacao: function (id, autor, texto, anexos) {
       var s = porId(estado.solicitacoes, id);
-      if (!s || !texto.trim()) return;
-      var m = {id: novoId(), solicitacaoId: id, autorId: autor.id, tipo: 'texto', texto: texto.trim(), em: agora()};
+      texto = (texto || '').trim();
+      if (!s || (!texto && !(anexos && anexos.length))) return;
+      var m = {id: novoId(), solicitacaoId: id, autorId: autor.id, tipo: 'texto', texto: texto, em: agora()};
+      if (anexos && anexos.length) m.anexos = anexos;
       s.mensagens.push(m);
       s.atualizadaEm = m.em; s.ultimoAutorId = autor.id;
       s.lidas = s.lidas || {}; s.lidas[autor.id] = m.em;
@@ -313,10 +316,12 @@
       }
       return c;
     },
-    enviarMensagem: function (conversaId, autor, texto) {
+    enviarMensagem: function (conversaId, autor, texto, anexos) {
       var c = porId(estado.conversas, conversaId);
-      if (!c || !texto.trim()) return;
-      var m = {id: novoId(), conversaId: conversaId, autorId: autor.id, texto: texto.trim(), em: agora()};
+      texto = (texto || '').trim();
+      if (!c || (!texto && !(anexos && anexos.length))) return;
+      var m = {id: novoId(), conversaId: conversaId, autorId: autor.id, texto: texto, em: agora()};
+      if (anexos && anexos.length) m.anexos = anexos;
       c.mensagens.push(m);
       c.lidas = c.lidas || {}; c.lidas[autor.id] = m.em;
       emitir('mensagem:nova', {conversa: c, mensagem: m});

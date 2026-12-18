@@ -7,8 +7,8 @@
   var CHAVE = 'reqaw:dados:v1';
 
   function salvar(estado) {
-    try { localStorage.setItem(CHAVE, JSON.stringify(estado)); }
-    catch (e) { console.error('Sem espaço no armazenamento local', e); }
+    try { localStorage.setItem(CHAVE, JSON.stringify(estado)); return true; }
+    catch (e) { console.error('Sem espaço no armazenamento local', e); return false; }
   }
 
   // ---------- dados de demonstração ----------
@@ -138,7 +138,8 @@
       return Promise.resolve(estadoAtual);
     },
     // no modo local toda gravação é "salvar tudo"
-    gravar: function (acao, dados, estado) { salvar(estado); return Promise.resolve(); },
+    // sem espaço (muitas imagens no modo local) → avisa com o erro
+    gravar: function (acao, dados, estado) { return salvar(estado) ? Promise.resolve() : Promise.reject(new Error('Sem espaço no armazenamento local')); },
     // outra aba mudou os dados → entrega o estado inteiro para ser comparado
     escutar: function (aoMudar) {
       window.addEventListener('storage', function (e) {
