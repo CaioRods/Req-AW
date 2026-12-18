@@ -627,19 +627,21 @@
       else if (s.status === 'aguardando') { titulo = 'O ' + esc(destino.nome) + ' precisa de você'; texto = 'Responda na conversa abaixo para a solicitação andar.'; }
       else { titulo = 'Resolvida'; texto = 'O problema voltou? Reabra e o ' + esc(destino.nome) + ' é avisado.'; botoes = botao('mudar-status', 'aberta', 'Reabrir', 'trocar'); }
     }
-    return '<div class="proximo-passo"><div class="texto"><b>' + titulo + '</b>' + texto + '</div>' + botoes + '</div>';
+    var tom = s.status === 'resolvida' ? 'ok' : s.status === 'aguardando' ? 'espera' : s.status === 'andamento' ? 'andando' : 'novo';
+    var iconeTom = {ok: 'check', espera: 'alerta', andando: 'mao', novo: 'luz'}[tom];
+    return '<div class="proximo-passo tom-' + tom + '"><span class="icone-passo">' + ic(iconeTom, 'icone-sm') + '</span><div class="texto"><b>' + titulo + '</b>' + texto + '</div>' + botoes + '</div>';
   }
 
   function detalheSolic(s, u) {
     var autor = D.usuario(s.autorId), responsavel = D.usuario(s.responsavelId);
     var souDestino = s.setorDestino === u.setorId;
     var outro = setorDe(souDestino ? s.setorOrigem : s.setorDestino);
-    return '<div class="detalhe-rolagem" data-rolagem="detalhe-' + s.id + '">' +
-        '<div class="detalhe-meta"><span class="numero">' + R.numero(s.numero) + '</span>' + (s.tipo ? '<span>· ' + esc(s.tipo) + '</span>' : '') +
+    return '<div class="detalhe-rolagem cor-' + outro.cor + ' estado-' + s.status + '" data-rolagem="detalhe-' + s.id + '">' +
+        '<div class="topo-detalhe"><div class="detalhe-meta"><span class="numero">' + R.numero(s.numero) + '</span>' + (s.tipo ? '<span>· ' + esc(s.tipo) + '</span>' : '') +
           '<span style="flex:1"></span>' + R.chipPrioridade(s.prioridade) + '</div>' +
         '<h2 class="detalhe-titulo selecionavel">' + esc(s.titulo) + '</h2>' +
         '<div class="rota">' + R.avatar(autor, 'xs') + '<b style="color:var(--texto);font-weight:500">' + esc(autor ? autor.nome : '—') + '</b>' +
-          R.chipSetor(s.setorOrigem) + ic('seta-dir', 'icone-sm') + R.chipSetor(s.setorDestino) + '<span>· ' + R.quando(s.criadaEm) + '</span></div>' +
+          R.chipSetor(s.setorOrigem) + ic('seta-dir', 'icone-sm') + R.chipSetor(s.setorDestino) + '<span>· ' + R.quando(s.criadaEm) + '</span></div></div>' +
         etapas(s) + proximoPasso(s, u) +
         R.TiposSolicitacao.detalheHTML(s, (ui.copiados[s.id] || {})) +
         (s.descricao ? '<p class="descricao-solic">' + esc(s.descricao) + '</p>' : '') +
@@ -658,7 +660,7 @@
 
   // ---------- mensagens (solicitação e chat) ----------
   function mensagensHTML(lista, u, mostrarAutor, digitandoId, lidas) {
-    if (!lista.length && !digitandoId) return '<p style="color:var(--texto-fraco);font-size:13px;margin:4px 0 0">Nenhuma mensagem ainda.</p>';
+    if (!lista.length && !digitandoId) return '<div class="conversa-vazia"><span class="icone-conversa-vazia">' + ic('chat') + '</span><b>Nenhuma mensagem ainda</b><span>Escreva abaixo para começar a conversa.</span></div>';
     var html = '', diaAnterior = null, anterior = null;
     // "Visto" só embaixo da última mensagem minha
     var ultimaMinha = null;

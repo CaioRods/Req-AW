@@ -953,3 +953,100 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .app.tela-entrando .principal > *, .dia-semana .barra, .botao-sino .icone, .vazio .icone-vazio::after, .idade i, .alerta-urgentes i, .item-menu .contador.destaque { animation: none !important; }
 }
+
+/* ==========================================================================
+   Acabamento visual: painel, lista, detalhe, etapas, mensagens
+   ========================================================================== */
+/* painel principal: um fio de luz bem fraco na borda de cima, na cor do setor */
+.principal { position: relative; }
+.principal::before {
+  content: ""; position: absolute; left: 12%; right: 12%; top: 0; height: 1px; pointer-events: none; z-index: 1;
+  background: linear-gradient(90deg, rgba(var(--primaria-rgb), 0), rgba(var(--primaria-rgb), .45), rgba(var(--primaria-rgb), 0));
+}
+.principal::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 180px; pointer-events: none;
+  background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(var(--primaria-rgb), .05), rgba(var(--primaria-rgb), 0) 70%);
+}
+.principal > * { position: relative; z-index: 1; }
+.principal > .cabecalho { z-index: 20; }
+
+/* menu: ícone desliza de leve no hover */
+.item-menu .icone { transition: transform 200ms cubic-bezier(.34, 1.56, .64, 1); }
+.item-menu:hover .icone { transform: translateX(2px); }
+.cartao-usuario { background-image: linear-gradient(180deg, rgba(255, 255, 255, .025), rgba(255, 255, 255, 0)); }
+
+/* barra de rolagem: some até passar o mouse */
+.coluna-rolagem::-webkit-scrollbar-thumb, .detalhe-rolagem::-webkit-scrollbar-thumb, .corpo::-webkit-scrollbar-thumb { background-color: transparent; }
+.coluna-rolagem:hover::-webkit-scrollbar-thumb, .detalhe-rolagem:hover::-webkit-scrollbar-thumb, .corpo:hover::-webkit-scrollbar-thumb { background-color: var(--superficie-3); }
+
+/* lista: item escolhido ganha a cor do setor */
+.item-solic { transition: background var(--transicao), border-color var(--transicao), transform 200ms ease; }
+.item-solic:hover { transform: translateX(2px); }
+.item-solic.ativo {
+  background: linear-gradient(90deg, rgba(var(--cor-rgb), .12), rgba(var(--cor-rgb), .02) 60%), var(--superficie-2);
+  border-color: rgba(var(--cor-rgb), .28); transform: none;
+}
+.item-solic.ativo::before { width: 4px; opacity: 1; box-shadow: 0 0 10px rgba(var(--cor-rgb), .7); }
+.item-solic .numero { font-variant-numeric: tabular-nums; }
+
+/* topo do detalhe: banho suave na cor do outro setor + fio do estado */
+.detalhe { position: relative; }
+.topo-detalhe {
+  position: relative; margin: -22px -24px 0; padding: 22px 24px 18px;
+  background: radial-gradient(ellipse 80% 160% at 0% 0%, rgba(var(--cor-rgb), .22), rgba(var(--cor-rgb), .05) 45%, rgba(var(--cor-rgb), 0) 75%);
+  border-bottom: 1px solid var(--borda);
+}
+.topo-detalhe::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: linear-gradient(90deg, rgba(var(--cor-rgb), .9), rgba(var(--cor-rgb), 0) 65%);
+}
+.estado-resolvida .topo-detalhe::before { background: linear-gradient(90deg, var(--sucesso), rgba(82, 214, 120, 0) 65%); }
+.estado-aguardando .topo-detalhe::before { background: linear-gradient(90deg, var(--aviso), rgba(255, 176, 58, 0) 65%); }
+.topo-detalhe .numero { font-variant-numeric: tabular-nums; font-weight: var(--peso-medio); color: var(--texto); }
+.topo-detalhe .detalhe-titulo { font-size: 24px; letter-spacing: -.02em; }
+
+/* etapas: trilho com brilho e bolinha atual pulsando */
+.etapas { background: transparent; border-color: var(--borda); }
+.ligacao { position: relative; overflow: hidden; }
+.ligacao.feita { background: linear-gradient(90deg, var(--primaria), var(--primaria-forte)); box-shadow: 0 0 8px rgba(var(--primaria-rgb), .5); }
+.etapa.feita i { box-shadow: 0 0 10px rgba(var(--primaria-rgb), .45); }
+.etapa.atual i { position: relative; }
+.etapa.atual i::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgba(var(--primaria-rgb), .5); animation: etapa-pulsar 2s ease-out infinite; }
+.etapa.espera i::before { border-color: rgba(255, 176, 58, .6); }
+@keyframes etapa-pulsar { from { transform: scale(.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.estado-resolvida .etapas { border-color: rgba(82, 214, 120, .25); background: linear-gradient(90deg, var(--sucesso-fundo), rgba(82, 214, 120, 0)); }
+
+/* próximo passo: cartão com ícone e tom do estado */
+.proximo-passo { border: 1px solid var(--borda); background: var(--superficie-2); gap: 12px; }
+.icone-passo { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: rgba(var(--primaria-rgb), .16); color: var(--primaria-forte); }
+.proximo-passo.tom-espera { border-color: rgba(255, 176, 58, .3); background: linear-gradient(90deg, var(--aviso-fundo), rgba(255, 176, 58, 0) 70%), var(--superficie-2); }
+.proximo-passo.tom-espera .icone-passo { background: var(--aviso-fundo); color: var(--aviso); }
+.proximo-passo.tom-ok { border-color: rgba(82, 214, 120, .28); background: linear-gradient(90deg, var(--sucesso-fundo), rgba(82, 214, 120, 0) 70%), var(--superficie-2); }
+.proximo-passo.tom-ok .icone-passo { background: var(--sucesso-fundo); color: var(--sucesso); }
+.proximo-passo.tom-novo { border-color: rgba(var(--primaria-rgb), .25); background: linear-gradient(90deg, rgba(var(--primaria-rgb), .08), rgba(var(--primaria-rgb), 0) 70%), var(--superficie-2); }
+
+/* ficha: rótulo em caixa alta e leve contorno */
+.ficha > div { border: 1px solid var(--borda); transition: border-color var(--transicao); }
+.ficha > div:hover { border-color: var(--borda-forte); }
+.ficha span { text-transform: uppercase; letter-spacing: .06em; font-size: 10px; }
+.secao-titulo { display: flex; align-items: center; gap: 10px; }
+.secao-titulo::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
+
+/* conversa vazia */
+.conversa-vazia { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 0 18px; text-align: center; color: var(--texto-fraco); font-size: 12.5px; }
+.conversa-vazia b { color: var(--texto-suave); font-weight: var(--peso-medio); font-size: 13.5px; }
+.icone-conversa-vazia { width: 42px; height: 42px; margin-bottom: 6px; border-radius: 14px; display: grid; place-items: center; background: var(--superficie-2); border: 1px solid var(--borda); color: var(--texto-fraco); }
+
+/* mensagens: bolha minha com leve degradê e brilho */
+.mensagem.minha .bolha { background: linear-gradient(160deg, var(--primaria-400, var(--primaria)), var(--primaria)); box-shadow: 0 6px 16px -8px rgba(var(--primaria-rgb), .6); }
+.mensagem .bolha { box-shadow: 0 1px 0 rgba(255, 255, 255, .02) inset; }
+.separador-dia { display: flex; align-items: center; gap: 10px; align-self: stretch; }
+.separador-dia::before, .separador-dia::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
+.rodape-compositor { background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, .04)); }
+
+/* botões primários: brilho ao passar o mouse */
+.botao.primario { transition: box-shadow 200ms, transform 200ms, background var(--transicao); }
+.botao.primario:hover { box-shadow: 0 6px 18px -6px rgba(var(--primaria-rgb), .7); transform: translateY(-1px); }
+.botao.primario:active { transform: none; box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) { .etapa.atual i::before { animation: none; } }
