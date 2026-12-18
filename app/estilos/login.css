@@ -1,0 +1,160 @@
+/* ==========================================================================
+   ReqAW — tela de login
+   Esquerda: palco escuro com a cena animada (luzes dos setores em órbita).
+   Direita: formulário com campos de rótulo flutuante.
+   Entrada: palco cresce suave, campos sobem um a um (80 ms entre eles).
+   Erro: o formulário treme. Sucesso: o formulário sai, o palco se ilumina e
+   o app entra por trás.
+   Sem color-mix, :has ou aninhamento (Chrome/Edge 109 / Electron 22).
+   ========================================================================== */
+
+.tela-login {
+  display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(430px, .88fr);
+  height: 100vh; background: var(--moldura); color: var(--texto); overflow: hidden;
+}
+.navegador .tela-login { height: calc(100vh - 32px); margin: 16px; border-radius: var(--raio-2xl); border: 1px solid var(--moldura-borda); box-shadow: var(--sombra-moldura); }
+
+/* ---------- palco ---------- */
+.login-palco {
+  position: relative; margin: 10px; border-radius: 26px; overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% 42%, #35373B 0%, #1E1F21 70%, #191A1C 100%);
+  color: #EDEDEB;
+  animation: login-palco 1100ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.login-palco canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.login-palco::after {   /* grão leve, para o fosco */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: radial-gradient(ellipse 75% 65% at 50% 45%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, .35) 100%);
+}
+.login-palco-texto { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 30px 34px 34px; pointer-events: none; }
+.nativo .login-palco-texto { padding-top: 46px; }
+.login-palco .marca-app { padding: 0; }
+.login-palco .marca-app .nome { color: #EDEDEB; }
+.login-palco .marca-app .nome em { color: #C4F680; }
+.login-palco .marca-app .apoio { color: rgba(237, 237, 235, .5); }
+.login-palco h2 {
+  margin: 0; max-width: 460px; font-size: 34px; line-height: 1.12; font-weight: var(--peso-medio); letter-spacing: -.025em;
+  animation: login-subir 900ms cubic-bezier(.16, 1, .3, 1) 350ms both;
+}
+.login-palco h2 em { font-style: italic; font-weight: var(--peso-normal); color: #C4F680; }
+.login-palco p { margin: 12px 0 18px; max-width: 420px; color: rgba(237, 237, 235, .62); line-height: 1.5; animation: login-subir 900ms cubic-bezier(.16, 1, .3, 1) 450ms both; }
+.login-setores { display: flex; flex-wrap: wrap; gap: 6px; animation: login-subir 900ms cubic-bezier(.16, 1, .3, 1) 550ms both; }
+.login-setores span {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); font-size: 12px; color: rgba(237, 237, 235, .8);
+}
+.login-setores i { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--luz)); box-shadow: 0 0 8px rgba(var(--luz), .9); }
+
+/* ---------- lado do formulário ---------- */
+.login-lado { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 48px; }
+.login-topo { position: absolute; top: 18px; right: 20px; display: flex; gap: 6px; }
+.nativo .login-topo { -webkit-app-region: no-drag; }
+.nativo .login-lado { -webkit-app-region: drag; }
+.nativo .login-lado form, .nativo .login-lado button, .nativo .login-lado input, .nativo .login-lado select, .nativo .login-lado label { -webkit-app-region: no-drag; }
+.login-caixa { width: 100%; max-width: 380px; }
+.login-rodape { position: absolute; bottom: 18px; font-size: 11px; color: var(--texto-fraco); letter-spacing: .04em; }
+
+.login-form > * { animation: login-subir 700ms cubic-bezier(.16, 1, .3, 1) both; }
+.login-form > *:nth-child(1) { animation-delay: 200ms; }
+.login-form > *:nth-child(2) { animation-delay: 280ms; }
+.login-form > *:nth-child(3) { animation-delay: 360ms; }
+.login-form > *:nth-child(4) { animation-delay: 440ms; }
+.login-form > *:nth-child(5) { animation-delay: 520ms; }
+.login-form > *:nth-child(6) { animation-delay: 600ms; }
+.login-form > *:nth-child(7) { animation-delay: 680ms; }
+.login-form > *:nth-child(8) { animation-delay: 760ms; }
+.login-form > *:nth-child(9) { animation-delay: 840ms; }
+.login-form.sem-entrada > * { animation: none; }
+
+.login-form h1 { margin: 0; font-size: 32px; font-weight: var(--peso-medio); letter-spacing: -.025em; line-height: 1.15; }
+.login-form h1 em { font-style: italic; font-weight: var(--peso-normal); color: var(--primaria-forte); }
+.login-form .sub { margin: 8px 0 26px; color: var(--texto-suave); }
+
+/* campo com rótulo flutuante */
+.campo-flutuante { position: relative; display: block; margin-bottom: 12px; }
+.campo-flutuante input, .campo-flutuante select {
+  width: 100%; height: 58px; padding: 22px 46px 6px 16px; border-radius: 16px;
+  border: 1px solid var(--borda); background: var(--superficie-2); color: var(--texto); font: inherit; font-size: 15px; outline: 0;
+  transition: border-color 200ms, box-shadow 200ms, background 200ms;
+  -webkit-appearance: none; appearance: none;
+}
+.campo-flutuante select { cursor: pointer; }
+.campo-flutuante select option { background: var(--superficie); color: var(--texto); }
+.campo-flutuante > span {
+  position: absolute; left: 17px; top: 19px; font-size: 15px; color: var(--texto-fraco); pointer-events: none;
+  transform-origin: left top; transition: transform 220ms cubic-bezier(.16, 1, .3, 1), color 200ms;
+}
+.campo-flutuante input:focus + span, .campo-flutuante input:not(:placeholder-shown) + span, .campo-flutuante select + span {
+  transform: translateY(-10px) scale(.76); color: var(--texto-suave);
+}
+.campo-flutuante input:focus, .campo-flutuante select:focus { border-color: rgba(var(--primaria-rgb), .7); box-shadow: 0 0 0 4px rgba(var(--primaria-rgb), .14); background: var(--superficie); }
+.campo-flutuante input:focus + span { color: var(--primaria-forte); }
+.campo-flutuante .icone-campo { position: absolute; right: 16px; top: 20px; color: var(--texto-fraco); pointer-events: none; transition: color 200ms; }
+.campo-flutuante input:focus ~ .icone-campo { color: var(--primaria-forte); }
+.ver-senha { position: absolute; right: 8px; top: 11px; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--texto-fraco); display: grid; place-items: center; cursor: pointer; }
+.ver-senha:hover { background: var(--superficie-3); color: var(--texto); }
+
+.login-linha { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 0; font-size: 13px; color: var(--texto-suave); }
+.marcar { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.marcar input { position: absolute; opacity: 0; pointer-events: none; }
+.marcar i { width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--borda-forte); background: var(--superficie-2); display: grid; place-items: center; transition: background 160ms, border-color 160ms; }
+.marcar i::after { content: ""; width: 8px; height: 4px; border-left: 2px solid var(--texto-sobre-primaria); border-bottom: 2px solid var(--texto-sobre-primaria); transform: rotate(-45deg) scale(0); margin-top: -2px; transition: transform 200ms cubic-bezier(.3, 1.5, .5, 1); }
+.marcar input:checked + i { background: var(--primaria); border-color: transparent; }
+.marcar input:checked + i::after { transform: rotate(-45deg) scale(1); }
+
+.erro-login { min-height: 20px; margin: 12px 2px 6px; font-size: 13px; color: var(--erro); }
+.erro-login.ok { color: var(--sucesso); }
+
+/* botão de entrar com reflexo e carregando */
+.botao-login {
+  position: relative; overflow: hidden; width: 100%; height: 54px; justify-content: center; border-radius: 16px; font-size: 15px; font-weight: var(--peso-medio);
+  transition: transform 160ms ease, background 200ms;
+}
+.botao-login::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+  transform: skewX(-18deg); animation: login-reflexo 3.6s ease-in-out 1.6s infinite;
+}
+.botao-login:active { transform: scale(.985); }
+.botao-login .seta { transition: transform 220ms cubic-bezier(.16, 1, .3, 1); }
+.botao-login:hover .seta { transform: translateX(4px); }
+.botao-login .girando { display: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(18, 19, 16, .25); border-top-color: var(--texto-sobre-primaria); animation: login-girar 700ms linear infinite; }
+.botao-login.carregando { pointer-events: none; }
+.botao-login.carregando .rotulo-botao, .botao-login.carregando .seta { display: none; }
+.botao-login.carregando .girando { display: block; }
+
+.login-troca { margin-top: 18px; text-align: center; font-size: 13px; color: var(--texto-suave); }
+.login-troca button { border: 0; background: transparent; padding: 0; font: inherit; color: var(--primaria-forte); font-weight: var(--peso-medio); cursor: pointer; }
+.login-troca button:hover { text-decoration: underline; }
+
+/* atalho de demonstração */
+.login-demo { margin-top: 22px; padding: 14px; border-radius: 16px; border: 1px dashed var(--borda-forte); }
+.login-demo .titulo-demo { font-size: 12px; color: var(--texto-suave); margin-bottom: 10px; }
+.login-demo .titulo-demo b { color: var(--texto); font-weight: var(--peso-medio); }
+.demo-perfis { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo-perfis button { border: 0; background: transparent; padding: 0; border-radius: 50%; cursor: pointer; transition: transform 200ms cubic-bezier(.3, 1.5, .5, 1); }
+.demo-perfis button:hover { transform: translateY(-3px) scale(1.08); }
+.demo-perfis .avatar { width: 34px; height: 34px; font-size: 11px; }
+
+/* erro: treme */
+.login-form.tremer { animation: login-tremer 420ms cubic-bezier(.36, .07, .19, .97); }
+
+/* sucesso: o formulário sai e o palco se ilumina */
+.tela-login.saindo .login-lado { animation: login-sair-lado 520ms cubic-bezier(.32, 0, .67, 0) forwards; }
+.tela-login.saindo .login-palco { animation: login-sair-palco 700ms cubic-bezier(.32, 0, .67, 0) 120ms forwards; }
+
+@keyframes login-palco { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes login-subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes login-reflexo { 0% { left: -60%; } 40%, 100% { left: 130%; } }
+@keyframes login-girar { to { transform: rotate(360deg); } }
+@keyframes login-tremer { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); } }
+@keyframes login-sair-lado { to { opacity: 0; transform: translateX(24px); } }
+@keyframes login-sair-palco { 0% { filter: brightness(1); } 40% { filter: brightness(1.35); } 100% { opacity: 0; transform: scale(1.04); filter: brightness(1.2); } }
+
+@media (max-width: 900px) {
+  .tela-login { grid-template-columns: 1fr; }
+  .login-palco { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-form > *, .login-palco, .login-palco h2, .login-palco p, .login-setores, .botao-login::after { animation: none !important; }
+}

@@ -51,9 +51,11 @@
     el.setAttribute('role', 'alert');
     aplicarLuz(el, dados.setorCor);
     el.innerHTML =
-      '<div class="aviso-brilho"></div>' +
-      '<div class="aviso-luz" aria-hidden="true"><span class="halo"></span><span class="nucleo"></span><span class="gota"></span><span class="respingo"></span></div>' +
       '<div class="aviso-cartao">' +
+        '<div class="aviso-contorno" aria-hidden="true"><i></i></div>' +
+        '<div class="aviso-miolo">' +
+        '<div class="aviso-luz" aria-hidden="true"><span class="halo"></span><span class="nucleo"></span><span class="gota"></span><span class="respingo"></span></div>' +
+        '<div class="aviso-varredura" aria-hidden="true"></div>' +
         '<div class="aviso-topo"><i class="ponto"></i>' + t.topo + ' · ' + esc(dados.numero) + '<span class="espaco"></span>agora' +
           '<button class="aviso-fechar" data-aviso="fechar" title="Fechar"><svg class="icone icone-sm"><use href="#i-fechar"/></svg></button></div>' +
         '<div class="aviso-autor">' + avatarHTML(dados, 'md') +
@@ -69,7 +71,7 @@
           '<button class="botao" data-aviso="depois">Depois</button>' +
         '</div>' +
         '<div class="aviso-tempo"><i></i></div>' +
-      '</div>';
+      '</div></div>';
     return el;
   }
 

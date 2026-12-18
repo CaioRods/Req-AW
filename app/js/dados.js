@@ -160,13 +160,19 @@
     usuarioAtual: function () { var id = lerSessao(); return id ? porId(estado.usuarios, id) : null; },
     entrarComPerfil: function (id) { gravarSessao(id); emitir('mudou', {tipo: 'sessao'}); },
     entrarComEmail: function (email, senha) {
-      return provedor.entrar(email, senha).then(function (resultado) {
-        estado = resultado.estado;
+      return provedor.entrar(email, senha, estado).then(function (resultado) {
+        if (resultado.estado) estado = resultado.estado;
         gravarSessao(resultado.usuarioId);
         emitir('mudou', {tipo: 'sessao'});
       });
     },
-    cadastrar: function (email, senha, perfil) { return provedor.cadastrar(email, senha, perfil); },
+    cadastrar: function (email, senha, perfil) {
+      return provedor.cadastrar(email, senha, perfil, estado).then(function (r) {
+        // modo local: a pessoa nova entra direto no estado em memória
+        if (r && r.usuario && !porId(estado.usuarios, r.usuario.id)) { estado.usuarios.push(r.usuario); gravar('salvarPerfil', r.usuario); emitir('mudou', {tipo: 'perfil'}); }
+        return r;
+      });
+    },
     sair: function () {
       gravarSessao(null);
       if (provedor.sair) provedor.sair();

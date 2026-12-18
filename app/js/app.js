@@ -85,7 +85,13 @@
   }
 
   function render() {
+    if (ui.segurarRender) return;
     var u = eu();
+    if (!u) {
+      if (!document.querySelector('.tela-login')) montarLogin();
+      if (nativo && nativo.informarPendentes) nativo.informarPendentes(0);
+      return;
+    }
     // guarda foco, seleção e rolagens
     var ativo = document.activeElement, idFoco = ativo && ativo.id, selecao = null;
     if (idFoco && ativo.setSelectionRange) { try { selecao = [ativo.selectionStart, ativo.selectionEnd]; } catch (e) {} }
@@ -95,8 +101,7 @@
     });
 
     var app = document.getElementById('app');
-    if (!u) app.innerHTML = telaEntrar();
-    else {
+    {
       var telas = {inicio: telaInicio, recebidas: telaSolicitacoes, enviadas: telaSolicitacoes, chat: telaChat, setores: telaSetores, perfil: telaPerfil};
       app.innerHTML = '<div class="app">' + menuLateral(u) +
         '<main class="principal" id="conteudo">' + (telas[ui.tela] || telaInicio)(u) + '</main></div>';
@@ -193,50 +198,96 @@
   }
 
   // ==========================================================================
-  // TELA: ENTRAR
+  // TELA: LOGIN — palco animado à esquerda, formulário à direita.
+  // É montada uma vez (a cena roda num canvas); trocar entre "entrar" e "criar
+  // conta" só redesenha o formulário.
   // ==========================================================================
-  function telaEntrar() {
-    var tema = raiz.getAttribute('data-tema'), local = D.modo() === 'local';
-    var corpo;
-    if (local) {
-      corpo = '<div class="grade-entrar">' + D.setores().map(function (s) {
-        var membros = D.membros(s.id);
-        return '<article class="cartao cor-' + s.cor + '">' +
-          '<div class="cartao-topo">' + R.chipSetor(s.id) + '<span class="espaco"></span><span class="rotulo">' + membros.length + ' pessoa' + (membros.length === 1 ? '' : 's') + '</span></div>' +
-          (membros.length ? membros.map(function (m) {
-            return '<button class="perfil-entrar" data-acao="entrar" data-id="' + m.id + '">' + R.avatar(m, 'md', true) +
-              '<div class="info"><div class="nome">' + esc(m.nome) + '</div><div class="sub">' + esc(m.cargo || s.nome) + '</div></div>' +
-              '<span class="seta">' + ic('seta-dir') + '</span></button>';
-          }).join('') : '<p style="color:var(--texto-fraco);margin:8px 0;font-size:13px">Ninguém ainda.</p>') +
-        '</article>';
-      }).join('') + '</div>';
-    } else {
-      corpo = '<div class="login-caixa">' + formularioLogin() + '</div>';
-    }
-    return '<div class="tela-entrar' + (raiz.classList.contains('navegador') ? ' app' : '') + '" style="display:block">' +
-      '<div class="entrar-topo"><div class="marca-app" style="padding:0' + (nativo ? ';margin-left:76px' : '') + '"><span class="logo-app" id="logo-app">' + ic('logo') + '</span><span class="textos-marca"><span class="nome">Req<em>AW</em></span><span class="apoio">Solicitações</span></span></div>' +
-        '<button class="botao-mini" data-acao="tema" data-valor="' + (tema === 'escuro' ? 'claro' : 'escuro') + '" title="Trocar tema">' + ic(tema === 'escuro' ? 'sol' : 'lua', 'icone-sm') + '</button></div>' +
-      '<div class="entrar-conteudo">' +
-        '<h1>Quem está <em>entrando?</em></h1>' +
-        '<p>' + (local ? 'Escolha seu perfil para começar. ' + '<button class="link" data-acao="criar-perfil" style="font-size:inherit;color:var(--primaria-forte)">Não está na lista? Criar perfil</button>' : 'Entre com seu e-mail da empresa.') + '</p>' +
-        corpo +
-      '</div></div>';
+  function botaoTema() {
+    var tema = raiz.getAttribute('data-tema');
+    return '<button class="botao-mini" data-acao="tema" data-valor="' + (tema === 'escuro' ? 'claro' : 'escuro') + '" title="' + (tema === 'escuro' ? 'Tema claro' : 'Tema escuro') + '">' + ic(tema === 'escuro' ? 'sol' : 'lua', 'icone-sm') + '</button>';
+  }
+  function montarLogin() {
+    var setores = D.setores();
+    document.getElementById('app').innerHTML =
+      '<div class="tela-login">' +
+        '<section class="login-palco">' +
+          '<canvas id="cena-login" aria-hidden="true"></canvas>' +
+          '<div class="login-palco-texto">' +
+            '<div class="marca-app"><span class="logo-app">' + ic('logo') + '</span><span class="textos-marca"><span class="nome">Req<em>AW</em></span><span class="apoio">Solicitações</span></span></div>' +
+            '<div><h2>Peça, acompanhe e resolva <em>entre setores.</em></h2>' +
+              '<p>Quando um setor precisa de você, a luz avisa — na cor de quem pediu.</p>' +
+              '<div class="login-setores">' + setores.map(function (s) {
+                return '<span><i style="--luz:' + R.luzDoSetor(s.cor)[0] + '"></i>' + esc(s.nome) + '</span>';
+              }).join('') + '</div></div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="login-lado">' +
+          '<div class="login-topo">' + botaoTema() + '</div>' +
+          '<div class="login-caixa" id="login-caixa">' + formularioLogin() + '</div>' +
+          '<div class="login-rodape">ReqAW · solicitações entre setores</div>' +
+        '</section>' +
+      '</div>';
+    R.CenaLogin.iniciar(document.getElementById('cena-login'), setores);
   }
 
   function formularioLogin() {
-    var cadastrar = ui.modoLogin === 'cadastrar';
-    return '<form class="cartao" data-form="' + (cadastrar ? 'cadastro' : 'login') + '">' +
-      '<div class="cartao-topo"><h3 class="cartao-titulo">' + (cadastrar ? 'Criar conta' : 'Entrar') + '</h3></div>' +
-      '<div class="formulario">' +
-        (cadastrar ? '<label class="campo inteiro"><span>Nome completo</span><input class="entrada" name="nome" required></label>' +
-          '<label class="campo inteiro"><span>Setor</span><select class="entrada" name="setorId" required>' + opcoesSetor('') + '</select></label>' : '') +
-        '<label class="campo inteiro"><span>E-mail</span><input class="entrada" name="email" type="email" autocomplete="username" required></label>' +
-        '<label class="campo inteiro"><span>Senha</span><input class="entrada" name="senha" type="password" autocomplete="' + (cadastrar ? 'new-password' : 'current-password') + '" minlength="6" required></label>' +
-      '</div>' +
-      (ui.erroLogin ? '<p style="color:var(--erro);margin:12px 0 0">' + esc(ui.erroLogin) + '</p>' : '') +
-      '<div class="modal-rodape"><button type="button" class="botao" data-acao="alternar-login">' + (cadastrar ? 'Já tenho conta' : 'Criar conta') + '</button>' +
-        '<button class="botao primario" type="submit">' + (cadastrar ? 'Criar conta' : 'Entrar') + '</button></div>' +
+    var cadastrar = ui.modoLogin === 'cadastrar', local = D.modo() === 'local';
+    var demo = '';
+    if (local && !cadastrar) {
+      demo = '<div class="login-demo"><div class="titulo-demo">Demonstração · clique em alguém para preencher · senha <b>reqaw</b></div>' +
+        '<div class="demo-perfis">' + D.usuarios().map(function (m) {
+          return '<button type="button" data-acao="demo-email" data-email="' + esc(m.email) + '" title="' + esc(m.nome) + ' · ' + esc(setorDe(m.setorId).nome) + '">' + R.avatar(m, '') + '</button>';
+        }).join('') + '</div></div>';
+    }
+    function campo(nome, tipo, rotulo, icone, extra) {
+      return '<label class="campo-flutuante"><input name="' + nome + '" type="' + tipo + '" placeholder=" " ' + (extra || '') + ' required><span>' + rotulo + '</span>' +
+        (nome === 'senha' ? '<button type="button" class="ver-senha" data-acao="ver-senha" title="Mostrar senha">' + ic('olho', 'icone-sm') + '</button>' : ic(icone, 'icone-sm icone-campo')) + '</label>';
+    }
+    return '<form class="login-form" data-form="' + (cadastrar ? 'cadastro' : 'login') + '" novalidate>' +
+      (cadastrar ? '<h1>Crie sua <em>conta</em></h1>' : '<h1>Bem-vindo <em>de volta</em></h1>') +
+      '<p class="sub">' + (cadastrar ? 'Leva um minuto. Escolha o seu setor.' : 'Entre com o seu e-mail da empresa.') + '</p>' +
+      (cadastrar ? campo('nome', 'text', 'Nome completo', 'usuario', 'autocomplete="name" maxlength="80"') +
+        '<label class="campo-flutuante"><select name="setorId" required>' + opcoesSetor('') + '</select><span>Setor</span>' + ic('setores', 'icone-sm icone-campo') + '</label>' : '') +
+      campo('email', 'email', 'E-mail', 'email', 'autocomplete="username" maxlength="120"') +
+      campo('senha', 'password', 'Senha', 'cadeado', 'autocomplete="' + (cadastrar ? 'new-password' : 'current-password') + '" minlength="4"') +
+      (cadastrar ? '' : '<div class="login-linha"><label class="marcar"><input type="checkbox" name="lembrar" checked><i></i>Manter conectado</label></div>') +
+      '<p class="erro-login' + (ui.erroLogin && /criada/i.test(ui.erroLogin) ? ' ok' : '') + '">' + esc(ui.erroLogin || '') + '</p>' +
+      '<button class="botao primario botao-login" type="submit"><span class="rotulo-botao">' + (cadastrar ? 'Criar conta e entrar' : 'Entrar') + '</span>' +
+        '<span class="seta">' + ic('seta-dir', 'icone-sm') + '</span><span class="girando"></span></button>' +
+      '<div class="login-troca">' + (cadastrar ? 'Já tem conta? <button type="button" data-acao="alternar-login">Entrar</button>' : 'Ainda não tem conta? <button type="button" data-acao="alternar-login">Criar conta</button>') + '</div>' +
+      demo +
     '</form>';
+  }
+
+  // login ou cadastro com animação de carregando, erro (treme) e saída
+  function enviarLogin(form, tipo, dados) {
+    var botao = form.querySelector('.botao-login'), erroEl = form.querySelector('.erro-login');
+    function falhar(mensagem) {
+      ui.segurarRender = false;
+      botao.classList.remove('carregando');
+      erroEl.className = 'erro-login'; erroEl.textContent = mensagem;
+      form.classList.remove('tremer'); form.classList.add('sem-entrada'); void form.offsetWidth; form.classList.add('tremer');
+    }
+    if (tipo === 'cadastro' && (!dados.nome || !dados.setorId)) return falhar('Preencha o nome e escolha o setor.');
+    if (!dados.email || !/.+@.+\..+/.test(dados.email)) return falhar('Digite um e-mail válido.');
+    if (!dados.senha || dados.senha.length < 4) return falhar('A senha precisa ter pelo menos 4 caracteres.');
+    botao.classList.add('carregando'); erroEl.textContent = '';
+    ui.segurarRender = true;
+    var etapa = tipo === 'cadastro' ? D.cadastrar(dados.email, dados.senha, {nome: dados.nome, setorId: dados.setorId}) : Promise.resolve();
+    etapa.then(function () { return D.entrarComEmail(dados.email, dados.senha); }).then(function () {
+      var tela = document.querySelector('.tela-login');
+      if (tela) tela.classList.add('saindo');
+      setTimeout(function () {
+        ui.segurarRender = false; ui.erroLogin = ''; ui.modoLogin = 'entrar'; ui.tela = 'inicio';
+        render();
+        document.body.classList.add('app-entrando');
+        setTimeout(function () { document.body.classList.remove('app-entrando'); }, 1400);
+        var quem = eu();
+        if (quem) R.toast('Bem-vindo, ' + R.primeiroNome(quem.nome) + '!', 'Você entrou como ' + setorDe(quem.setorId).nome + '.', {avatar: R.avatar(quem, 'sm')});
+        lembrarEtapas();
+        agendarDemonstracao();
+      }, 640);
+    }).catch(function (erro) { falhar(traduzirErro(erro)); });
   }
 
   // ==========================================================================
@@ -851,7 +902,23 @@
         if (destino !== ui.tela) { ui.status = 'abertas'; ui.busca = ''; }
         ui.tela = destino;
         R.fecharModal(true); render(); break;
-      case 'tema': D.salvarPreferencias({tema: valor}); break;
+      case 'tema':
+        D.salvarPreferencias({tema: valor});
+        var topoLogin = document.querySelector('.login-topo'); if (topoLogin) topoLogin.innerHTML = botaoTema();
+        break;
+      case 'ver-senha':
+        var campoSenha = alvo.parentNode.querySelector('input');
+        var mostrar = campoSenha.type === 'password';
+        campoSenha.type = mostrar ? 'text' : 'password';
+        alvo.innerHTML = ic(mostrar ? 'olho-fechado' : 'olho', 'icone-sm');
+        alvo.title = mostrar ? 'Esconder senha' : 'Mostrar senha';
+        break;
+      case 'demo-email':
+        var formDemo = alvo.closest('form');
+        formDemo.querySelector('[name=email]').value = alvo.getAttribute('data-email');
+        formDemo.querySelector('[name=senha]').value = 'reqaw';
+        formDemo.querySelector('.botao-login').focus();
+        break;
       case 'feixe': D.salvarPreferencias({feixe: valor}); break;
       case 'entrar':
         D.entrarComPerfil(id); ui.tela = 'inicio';
@@ -859,9 +926,12 @@
         R.toast('Bem-vindo, ' + R.primeiroNome(quem.nome) + '!', 'Você entrou como ' + (D.setor(quem.setorId) || {}).nome, {avatar: R.avatar(quem, 'sm')});
         agendarDemonstracao();
         break;
-      case 'sair': D.sair(); ui.tela = 'inicio'; ui.solicId = null; ui.conversaId = null; break;
+      case 'sair': if (R.Aviso.fecharTodos) R.Aviso.fecharTodos(); D.sair(); ui.tela = 'inicio'; ui.solicId = null; ui.conversaId = null; break;
       case 'criar-perfil': abrirCriarPerfil(); break;
-      case 'alternar-login': ui.modoLogin = ui.modoLogin === 'entrar' ? 'cadastrar' : 'entrar'; ui.erroLogin = ''; render(); break;
+      case 'alternar-login':
+        ui.modoLogin = ui.modoLogin === 'entrar' ? 'cadastrar' : 'entrar'; ui.erroLogin = '';
+        var caixa = document.getElementById('login-caixa'); if (caixa) caixa.innerHTML = formularioLogin();
+        break;
       case 'nova-solicitacao': R.fecharModal(true); abrirNovaSolicitacao(alvo.getAttribute('data-setor')); break;
       case 'abrir-solic': abrirSolicitacao(id); break;
       case 'filtro-status': ui.status = valor; render(); break;
@@ -950,18 +1020,14 @@
         D.entrarComPerfil(novo.id); ui.tela = 'perfil';
         R.toast('Perfil criado', 'Agora coloque sua foto.', {icone: 'camera'});
       });
-    } else if (tipo === 'login') {
-      ui.erroLogin = '';
-      D.entrarComEmail(dados.email, dados.senha).catch(function (erro) { ui.erroLogin = traduzirErro(erro); render(); });
-    } else if (tipo === 'cadastro') {
-      D.cadastrar(dados.email, dados.senha, {nome: dados.nome, setorId: dados.setorId}).then(function () {
-        ui.modoLogin = 'entrar'; ui.erroLogin = 'Conta criada. Confirme o e-mail (se pedido) e entre.'; render();
-      }).catch(function (erro) { ui.erroLogin = traduzirErro(erro); render(); });
+    } else if (tipo === 'login' || tipo === 'cadastro') {
+      enviarLogin(form, tipo, dados);
     }
   }
   function traduzirErro(erro) {
     var m = String(erro && erro.message || erro);
     if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.';
+    if (/not confirmed/i.test(m)) return 'Confirme o seu e-mail antes de entrar.';
     if (/already registered/i.test(m)) return 'Este e-mail já tem conta.';
     if (/network|fetch/i.test(m)) return 'Sem conexão com o servidor.';
     return m;

@@ -147,6 +147,22 @@
       });
     },
     salvarFoto: function (usuarioId, dataUrl) { return Promise.resolve(dataUrl); },
+    // login de demonstração: e-mail de um perfil + senha. Os perfis de exemplo usam
+    // a senha "reqaw"; contas criadas aqui guardam a própria senha neste aparelho.
+    // (Só para demonstrar — a segurança de verdade fica com o Supabase.)
+    entrar: function (email, senha, estado) {
+      var alvo = String(email || '').trim().toLowerCase();
+      var u = (estado || estadoAtual).usuarios.filter(function (x) { return String(x.email || '').toLowerCase() === alvo; })[0];
+      var senhaCerta = u && (u.senhaLocal || 'reqaw');
+      if (!u || senha !== senhaCerta) return Promise.reject(new Error('Invalid login credentials'));
+      return Promise.resolve({usuarioId: u.id, estado: null});
+    },
+    cadastrar: function (email, senha, perfil, estado) {
+      var alvo = String(email || '').trim().toLowerCase();
+      if ((estado || estadoAtual).usuarios.some(function (x) { return String(x.email || '').toLowerCase() === alvo; })) return Promise.reject(new Error('User already registered'));
+      return Promise.resolve({usuario: {id: 'u-' + Date.now().toString(36), nome: perfil.nome, setorId: perfil.setorId, cargo: perfil.cargo || '', ramal: '',
+        status: 'disponivel', sobre: '', email: alvo, telefone: '', foto: '', criadoEm: Date.now(), senhaLocal: senha}});
+    },
     // apaga os dados de demonstração e começa de novo
     reiniciar: function () { localStorage.removeItem(CHAVE); }
   };
