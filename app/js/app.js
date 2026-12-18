@@ -12,6 +12,8 @@
   var ui = {
     tela: 'inicio',           // inicio | recebidas | enviadas | chat | setores | perfil
     editandoAviso: 'solicitacao',   // qual aviso está sendo posicionado no perfil
+    centralAberta: false,     // painel do sino (central de avisos)
+    centralNovos: {},         // o que estava sem ver quando o painel abriu
     status: 'abertas',        // abertas | resolvidas | todas (lista de solicitações)
     copiados: (function () { try { return JSON.parse(localStorage.getItem('reqaw:copiados')) || {}; } catch (e) { return {}; } })(),
     busca: '',
@@ -86,6 +88,21 @@
     requestAnimationFrame(function () { desenhoAgendado = false; render(); });
   }
 
+  var ultimaTela = null;
+  // números do início sobem de 0 até o valor ao chegar na tela
+  function contarNumeros() {
+    document.querySelectorAll('.resumo .numero-grande').forEach(function (el) {
+      var alvo = +el.textContent; if (!alvo) return;
+      var inicio = performance.now(), duracao = 700;
+      el.textContent = '0';
+      (function passo(agora) {
+        var p = Math.min(1, (agora - inicio) / duracao), suave = 1 - Math.pow(1 - p, 3);
+        if (!document.body.contains(el)) return;
+        el.textContent = Math.round(alvo * suave);
+        if (p < 1) requestAnimationFrame(passo);
+      })(inicio);
+    });
+  }
   function render() {
     if (ui.segurarRender) return;
     var u = eu();
@@ -107,8 +124,11 @@
     var app = document.getElementById('app');
     {
       var telas = {inicio: telaInicio, recebidas: telaSolicitacoes, enviadas: telaSolicitacoes, chat: telaChat, setores: telaSetores, perfil: telaPerfil};
-      app.innerHTML = '<div class="app">' + menuLateral(u) +
+      var trocouTela = ultimaTela !== ui.tela;
+      ultimaTela = ui.tela;
+      app.innerHTML = '<div class="app' + (trocouTela ? ' tela-entrando' : '') + '">' + menuLateral(u) +
         '<main class="principal" id="conteudo">' + (telas[ui.tela] || telaInicio)(u) + '</main></div>';
+      if (trocouTela && ui.tela === 'inicio') contarNumeros();
     }
 
     // restaura rolagens (conversas grudam no fim)
@@ -176,7 +196,119 @@
 
   // ---------- partes comuns ----------
   function cabecalho(titulo, subtitulo, acoes) {
-    return '<header class="cabecalho"><div class="titulos"><h1>' + titulo + '</h1>' + (subtitulo ? '<p>' + subtitulo + '</p>' : '') + '</div>' + (acoes || '') + '</header>';
+    return '<header class="cabecalho"><div class="titulos"><h1>' + titulo + '</h1>' + (subtitulo ? '<p>' + subtitulo + '</p>' : '') + '</div>' + (acoes || '') + sinoCentral() + '</header>';
+  }
+
+  // ---------- central de avisos (sino) ----------
+  // montada a partir das próprias solicitações: funciona igual no modo local e no Supabase;
+  // só "até quando já vi" fica guardado neste aparelho
+  function chaveVistos(u) { return 'reqaw:avisos-vistos:' + u.id; }
+  function vistoAte(u) { return +(localStorage.getItem(chaveVistos(u)) || 0); }
+  function itensCentral(u) {
+    var itens = [];
+    D.solicitacoes(u, 'todas').forEach(function (s) {
+      if (s.setorDestino === u.setorId && s.autorId !== u.id) itens.push({s: s, em: s.criadaEm, tipo: 'nova', quem: s.autorId});
+      s.mensagens.forEach(function (m) {
+        if (m.autorId === u.id) return;
+        if (m.tipo === 'evento') {
+          var t = (m.texto || '').toLowerCase();
+          var tipo = /resolvid/.test(t) ? 'resolvida' : /reabr/.test(t) ? 'aberta' : /aguard|informa/.test(t) ? 'aguardando' : /assum|andamento/.test(t) ? 'andamento' : 'evento';
+          itens.push({s: s, em: m.em, tipo: tipo, quem: m.autorId, texto: m.texto});
+        } else itens.push({s: s, em: m.em, tipo: 'resposta', quem: m.autorId, texto: m.texto || 'Enviou uma imagem'});
+      });
+    });
+    itens.sort(function (a, b) { return b.em - a.em; });
+    return itens.slice(0, 30);
+  }
+  var ICONE_CENTRAL = {nova: 'caixa', aberta: 'trocar', andamento: 'mao', aguardando: 'alerta', resolvida: 'check', resposta: 'chat', evento: 'luz'};
+  function sinoCentral() {
+    var u = eu(); if (!u) return '';
+    var visto = vistoAte(u), novos = itensCentral(u).filter(function (i) { return i.em > visto; }).length;
+    return '<div class="central-ancora"><button class="botao-sino' + (novos ? ' com-novos' : '') + (ui.centralAberta ? ' aberto' : '') + '" data-acao="central" title="Avisos">' + ic('sino') +
+      (novos ? '<span class="contador-sino">' + (novos > 9 ? '9+' : novos) + '</span>' : '') + '</button>' +
+      (ui.centralAberta ? painelCentral(u) : '') + '</div>';
+  }
+  function painelCentral(u) {
+    var itens = itensCentral(u), diaAnterior = null;
+    var lista = itens.map(function (i) {
+      var quem = D.usuario(i.quem), nome = quem ? R.primeiroNome(quem.nome) : 'Alguém', s = i.s;
+      var principal = i.tipo === 'nova' ? '<b>' + esc(nome) + '</b> pediu ao seu setor'
+        : i.tipo === 'resposta' ? '<b>' + esc(nome) + '</b> respondeu: “' + esc(i.texto.length > 60 ? i.texto.slice(0, 60) + '…' : i.texto) + '”'
+        : esc(i.texto);
+      var dia = R.dia(i.em), separador = dia !== diaAnterior ? '<div class="central-dia">' + dia + '</div>' : '';
+      diaAnterior = dia;
+      var urg = i.tipo === 'nova' && (s.prioridade === 'urgente' || s.prioridade === 'alta') ? '<span class="chip ' + D.PRIORIDADES[s.prioridade].classe + '">' + D.PRIORIDADES[s.prioridade].nome + '</span>' : '';
+      return separador + '<button class="item-central tipo-' + i.tipo + (ui.centralNovos[i.s.id + i.em] ? ' novo' : '') + '" data-acao="abrir-solic" data-id="' + s.id + '">' +
+        '<span class="icone-central">' + ic(ICONE_CENTRAL[i.tipo] || 'luz', 'icone-sm') + '</span>' +
+        '<span class="texto-central"><span class="linha-principal">' + principal + '</span>' +
+          '<span class="linha-solic">' + R.numero(s.numero) + ' · ' + esc(s.titulo) + '</span></span>' +
+        '<span class="lado-central">' + urg + '<span class="quando">' + R.quando(i.em) + '</span></span></button>';
+    }).join('');
+    var abrindo = ui.centralAbrindo; ui.centralAbrindo = false;
+    return '<div class="central-avisos' + (abrindo ? ' abrindo' : '') + '" role="dialog" aria-label="Avisos">' +
+      '<div class="central-topo"><b>Avisos</b><span class="espaco"></span>' +
+        '<button class="link" data-acao="ir" data-tela="perfil">Onde aparecem</button></div>' +
+      '<div class="central-lista">' + (lista || '<div class="central-vazio">' + ic('sino') + '<span>Nenhum aviso ainda.</span></div>') + '</div>' +
+      '<div class="central-rodape"><span><kbd>?</kbd> atalhos do teclado</span><button class="link" data-acao="atalhos">Ver atalhos</button></div>' +
+    '</div>';
+  }
+  function abrirCentral() {
+    var u = eu(); if (!u) return;
+    ui.centralAberta = !ui.centralAberta;
+    ui.centralAbrindo = ui.centralAberta;
+    if (ui.centralAberta) {
+      var visto = vistoAte(u);
+      ui.centralNovos = {};
+      itensCentral(u).forEach(function (i) { if (i.em > visto) ui.centralNovos[i.s.id + i.em] = true; });
+      try { localStorage.setItem(chaveVistos(u), String(Date.now())); } catch (e) {}
+    }
+    render();
+  }
+
+  // ---------- atalhos do teclado ----------
+  function abrirAtalhos() {
+    var lista = [
+      [['Ctrl', 'N'], 'Nova solicitação'],
+      [['Ctrl', 'K'], 'Buscar'],
+      [['↑', '↓'], 'Andar pela lista de solicitações'],
+      [['Enter'], 'Enviar mensagem'],
+      [['Shift', 'Enter'], 'Pular linha na mensagem'],
+      [['Ctrl', 'V'], 'Colar imagem na mensagem'],
+      [['Esc'], 'Fechar janela, painel ou imagem'],
+      [['?'], 'Mostrar estes atalhos']
+    ];
+    ui.centralAberta = false;
+    R.abrirModal(cabecalhoModal('luz', 'Atalhos do teclado') +
+      '<div class="lista-atalhos">' + lista.map(function (a) {
+        return '<div class="atalho-linha"><span>' + a[1] + '</span><span class="teclas">' + a[0].map(function (k) { return '<kbd>' + k + '</kbd>'; }).join('<i>+</i>') + '</span></div>';
+      }).join('') + '</div>', {classe: 'modal-estreito'});
+  }
+
+  // há quanto tempo a solicitação espera: a cor muda com a demora
+  function idade(ms) {
+    var min = Math.max(0, Math.round((Date.now() - ms) / 60000)), h = min / 60;
+    var texto = min < 60 ? 'há ' + Math.max(1, min) + ' min' : h < 24 ? 'há ' + Math.round(h) + ' h' : 'há ' + Math.round(h / 24) + (Math.round(h / 24) === 1 ? ' dia' : ' dias');
+    return '<span class="idade' + (h >= 24 ? ' atrasada' : h >= 4 ? ' atencao' : '') + '" title="Esperando desde ' + R.hora(ms) + '"><i></i>' + texto + '</span>';
+  }
+
+  // semana em barras-pílula: quantas chegaram por dia (hoje em destaque)
+  function cartaoSemana(u) {
+    var recebidas = D.solicitacoes(u, 'recebidas'), hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    var nomes = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], dias = [];
+    for (var i = 6; i >= 0; i--) {
+      var inicio = hoje.getTime() - i * 86400000, fim = inicio + 86400000;
+      dias.push({nome: i === 0 ? 'hoje' : nomes[new Date(inicio).getDay()], hoje: i === 0,
+        qtd: recebidas.filter(function (s) { return s.criadaEm >= inicio && s.criadaEm < fim; }).length});
+    }
+    var maior = Math.max.apply(null, dias.map(function (d) { return d.qtd; }).concat([1]));
+    var naSemana = dias.reduce(function (t, d) { return t + d.qtd; }, 0);
+    var resolvidas = recebidas.filter(function (s) { return s.status === 'resolvida' && s.atualizadaEm >= hoje.getTime() - 6 * 86400000; }).length;
+    return '<article class="cartao cartao-semana"><div class="cartao-titulo-linha"><h3 class="cartao-titulo">Sua semana</h3><span class="espaco"></span>' +
+        '<span class="legenda-semana"><b>' + naSemana + '</b> chegaram · <b>' + resolvidas + '</b> resolvidas</span></div>' +
+      '<div class="barras-semana">' + dias.map(function (d, i) {
+        return '<div class="dia-semana' + (d.hoje ? ' hoje' : '') + '" title="' + d.qtd + (d.qtd === 1 ? ' solicitação' : ' solicitações') + '">' +
+          '<span class="valor">' + (d.qtd || '') + '</span><span class="barra" style="--altura:' + Math.max(8, Math.round(d.qtd / maior * 100)) + '%;animation-delay:' + (i * 50) + 'ms"></span><span class="nome">' + d.nome + '</span></div>';
+      }).join('') + '</div></article>';
   }
   function saudacaoDoDia() {
     var h = new Date().getHours();
@@ -347,13 +479,15 @@
       return '<button class="linha-atencao" data-acao="abrir-solic" data-id="' + s.id + '">' +
         '<span class="marcador-prioridade ' + s.prioridade + '"></span>' +
         '<span class="info-linha"><span class="titulo-linha" style="display:block">' + esc(s.titulo) + '</span>' +
-          '<span class="sub"><span class="numero">' + R.numero(s.numero) + '</span>' + R.chipSetor(origem.id) + '<span>' + esc(autor ? R.primeiroNome(autor.nome) : '') + ' · ' + R.quando(s.criadaEm) + '</span></span></span>' +
+          '<span class="sub"><span class="numero">' + R.numero(s.numero) + '</span>' + R.chipSetor(origem.id) + '<span>' + esc(autor ? R.primeiroNome(autor.nome) : '') + '</span>' + idade(s.criadaEm) + '</span></span>' +
         R.chipStatus(s.status) + (s.prioridade === 'urgente' || s.prioridade === 'alta' ? R.chipPrioridade(s.prioridade) : '') +
       '</button>';
     }).join('');
 
-    return cabecalho(saudacaoDoDia() + ', <em>' + esc(R.primeiroNome(u.nome)) + '</em>', R.dataLonga(Date.now()) + ' · ' + esc(setor.nome),
-        '<label class="busca"><input id="busca-inicio" type="search" placeholder="Buscar solicitação ou nota…" data-acao="buscar-inicio">' + ic('busca') + '</label>') +
+    var urgentes = abertasRec.filter(function (s) { return s.prioridade === 'urgente'; }).length;
+    return cabecalho(saudacaoDoDia() + ', <em>' + esc(R.primeiroNome(u.nome)) + '</em>', R.dataLonga(Date.now()) + ' · ' + esc(setor.nome) +
+          (urgentes ? ' <button class="alerta-urgentes" data-acao="ir" data-tela="recebidas"><i></i>' + urgentes + (urgentes === 1 ? ' urgente esperando' : ' urgentes esperando') + '</button>' : ''),
+        '<label class="busca"><input id="busca-inicio" type="search" placeholder="Buscar solicitação ou nota…" data-acao="buscar-inicio">' + ic('busca') + '<kbd>Ctrl K</kbd></label>') +
       '<div class="corpo" data-rolagem="inicio">' +
         '<div class="resumos">' +
           resumo('caixa', novas, novas === 1 ? 'nova para o ' + esc(setor.nome) : 'novas para o ' + esc(setor.nome), 'recebidas', novas > 0) +
@@ -367,7 +501,8 @@
             (atencao || vazio('Tudo em dia', 'Nenhuma solicitação aberta para o ' + esc(setor.nome) + '. Quando chegar uma, a luz avisa.', 'check', true)) +
           '</article>' +
           '<div style="display:flex;flex-direction:column;gap:14px">' +
-            '<article class="cartao"><div class="cartao-titulo-linha"><h3 class="cartao-titulo">Últimas atividades</h3></div>' + atividades(u) + '</article>' +
+            '<article class="cartao"><div class="cartao-titulo-linha"><h3 class="cartao-titulo">Últimas atividades</h3></div><div class="linha-do-tempo">' + atividades(u) + '</div></article>' +
+            cartaoSemana(u) +
             '<article class="cartao" style="display:flex;align-items:center;gap:12px">' +
               '<span class="icone-canal cor-' + setor.cor + '">' + esc(setor.nome.slice(0, 2)) + '</span>' +
               '<div style="flex:1;min-width:0"><b style="font-weight:500">Canal do ' + esc(setor.nome) + '</b><div style="font-size:12px;color:var(--texto-fraco)">Recados rápidos para o seu setor</div></div>' +
@@ -413,6 +548,13 @@
     }));
   }
 
+  // recibo de leitura: "Visto" (conversa a dois) ou "Visto por N" (canal / solicitação)
+  function recibo(m, u, lidas) {
+    var viram = Object.keys(lidas).filter(function (id) { return id !== u.id && lidas[id] >= m.em; });
+    if (!viram.length) return '<div class="recibo">' + ic('check', 'icone-xs') + 'Enviada</div>';
+    var texto = viram.length === 1 ? 'Visto' + (Object.keys(lidas).length > 2 ? ' por ' + esc(R.primeiroNome((D.usuario(viram[0]) || {}).nome || '')) : '') : 'Visto por ' + viram.length;
+    return '<div class="recibo visto">' + ic('check', 'icone-xs') + ic('check', 'icone-xs segundo') + texto + '</div>';
+  }
   function telaSolicitacoes(u) {
     var recebidas = ui.tela === 'recebidas', setor = setorDe(u.setorId);
     var todas = D.solicitacoes(u, ui.tela);
@@ -428,7 +570,7 @@
 
     return cabecalho(recebidas ? 'Recebidas' : 'Enviadas',
         recebidas ? 'O que outros setores pediram para o ' + esc(setor.nome) + '.' : 'O que o ' + esc(setor.nome) + ' pediu para outros setores.',
-        '<label class="busca"><input id="busca-solic" type="search" placeholder="Buscar por título, nota, fornecedor…" value="' + esc(ui.busca) + '" data-acao="buscar">' + ic('busca') + '</label>') +
+        '<label class="busca"><input id="busca-solic" type="search" placeholder="Buscar por título, nota, fornecedor…" value="' + esc(ui.busca) + '" data-acao="buscar">' + ic('busca') + '<kbd>Ctrl K</kbd></label>') +
       '<div class="corpo dividido">' +
         '<div class="cartao coluna">' +
           '<div class="abas">' + aba('abertas', 'Abertas', abertas) + aba('resolvidas', 'Resolvidas', todas.length - abertas) + aba('todas', 'Todas') + '</div>' +
@@ -440,7 +582,7 @@
           '</div>' +
         '</div>' +
         '<div class="cartao detalhe">' + (s ? detalheSolic(s, u)
-          : vazio('Escolha uma solicitação', 'Clique em um item da lista para ver os detalhes, em que etapa está e conversar com o outro setor.', 'caixa')) + '</div>' +
+          : vazio('Escolha uma solicitação', 'Clique em um item da lista para ver os detalhes, em que etapa está e conversar com o outro setor.<span class="dica-teclas"><kbd>↑</kbd><kbd>↓</kbd> andam pela lista</span>', 'caixa')) + '</div>' +
       '</div>';
   }
 
@@ -509,15 +651,18 @@
           '<div><span>Aberta em</span><b>' + new Date(s.criadaEm).toLocaleDateString('pt-BR') + ' ' + R.hora(s.criadaEm) + '</b></div>' +
         '</div>' +
         '<div class="secao-titulo">Conversa com o ' + esc(outro.nome) + '</div>' +
-        '<div class="mensagens">' + mensagensHTML(s.mensagens, u, true, null) + '</div>' +
+        '<div class="mensagens">' + mensagensHTML(s.mensagens, u, true, null, s.lidas) + '</div>' +
       '</div>' +
       '<div class="rodape-compositor">' + compositor('solic:' + s.id, 'Escreva para o ' + outro.nome + '…') + '</div>';
   }
 
   // ---------- mensagens (solicitação e chat) ----------
-  function mensagensHTML(lista, u, mostrarAutor, digitandoId) {
+  function mensagensHTML(lista, u, mostrarAutor, digitandoId, lidas) {
     if (!lista.length && !digitandoId) return '<p style="color:var(--texto-fraco);font-size:13px;margin:4px 0 0">Nenhuma mensagem ainda.</p>';
     var html = '', diaAnterior = null, anterior = null;
+    // "Visto" só embaixo da última mensagem minha
+    var ultimaMinha = null;
+    lista.forEach(function (m) { if (m.autorId === u.id && m.tipo !== 'evento') ultimaMinha = m; });
     lista.forEach(function (m) {
       var dia = new Date(m.em).toDateString();
       if (dia !== diaAnterior) { html += '<div class="separador-dia">' + R.dia(m.em) + '</div>'; diaAnterior = dia; anterior = null; }
@@ -532,6 +677,7 @@
           (m.texto ? '<span class="mensagem-texto">' + esc(m.texto) + '</span>' : '') + '<span class="hora">' + R.hora(m.em) + '</span>' +
         '</div></div>';
       anterior = m;
+      if (minha && lidas && m === ultimaMinha) html += recibo(m, u, lidas);
     });
     if (digitandoId) {
       html += '<div class="mensagem">' + R.avatar(D.usuario(digitandoId), 'xs') + '<div class="bolha digitando"><i></i><i></i><i></i></div></div>';
@@ -590,7 +736,7 @@
       } else {
         var outro = D.usuario(c.participantes.filter(function (id) { return id !== u.id; })[0]);
         cabeca = R.avatar(outro, '', true) + '<div class="info"><div class="nome">' + esc(outro ? outro.nome : '') + '</div>' +
-          '<div class="sub">' + esc(outro ? (outro.cargo || '') + ' · ' + setorDe(outro.setorId).nome : '') + '</div></div>' +
+          '<div class="sub">' + (outro ? '<span class="presenca ' + esc(outro.status || 'disponivel') + '"><i></i>' + (D.STATUS_PERFIL[outro.status] || D.STATUS_PERFIL.disponivel).nome + '</span> · ' + esc((outro.cargo ? outro.cargo + ' · ' : '') + setorDe(outro.setorId).nome) : '') + '</div></div>' +
           (outro ? '<button class="botao" data-acao="ver-pessoa" data-id="' + outro.id + '">' + ic('usuario', 'icone-sm') + 'Ver perfil</button>' : '');
       }
     }
@@ -605,7 +751,7 @@
         '</div></div>' +
         '<div class="cartao detalhe">' + (c ?
           '<div class="cabeca-conversa">' + cabeca + '</div>' +
-          '<div class="detalhe-rolagem" data-rolagem="chat-' + c.id + '" data-grudar-fim><div class="mensagens">' + mensagensHTML(c.mensagens, u, c.tipo === 'setor', ui.digitando[c.id]) + '</div></div>' +
+          '<div class="detalhe-rolagem" data-rolagem="chat-' + c.id + '" data-grudar-fim><div class="mensagens">' + mensagensHTML(c.mensagens, u, c.tipo === 'setor', ui.digitando[c.id], c.lidas) + '</div></div>' +
           '<div class="rodape-compositor">' + compositor('chat:' + c.id, 'Mensagem para ' + (c.tipo === 'setor' ? 'o canal do ' : '') + nomeConversa(c, u) + '…') + '</div>'
           : vazio('Escolha uma conversa', '', 'chat')) + '</div>' +
       '</div>';
@@ -614,6 +760,20 @@
   // ==========================================================================
   // TELA: SETORES
   // ==========================================================================
+  // abertas com o setor, tempo médio para resolver e quem está disponível
+  function numerosSetor(s, membros) {
+    var todas = D.todasSolicitacoes().filter(function (x) { return x.setorDestino === s.id; });
+    var abertas = todas.filter(function (x) { return x.status !== 'resolvida'; }).length;
+    var feitas = todas.filter(function (x) { return x.status === 'resolvida'; });
+    var media = feitas.length ? feitas.reduce(function (t, x) { return t + (x.atualizadaEm - x.criadaEm); }, 0) / feitas.length : 0;
+    var mediaTxt = !media ? '—' : media < 3600000 ? Math.max(1, Math.round(media / 60000)) + ' min' : media < 86400000 ? Math.round(media / 3600000) + ' h' : Math.round(media / 86400000) + ' dias';
+    var online = membros.filter(function (m) { return (m.status || 'disponivel') === 'disponivel'; }).length;
+    return '<div class="numeros-setor">' +
+      '<div><b>' + abertas + '</b><span>abertas</span></div>' +
+      '<div><b>' + mediaTxt + '</b><span>resolve em média</span></div>' +
+      '<div><b>' + online + '<small>/' + membros.length + '</small></b><span>disponíveis</span></div>' +
+      '<i class="carga" style="--carga:' + Math.min(100, abertas * 12) + '%;--cor-carga:' + R.luzDoSetor(s.cor)[0] + '" title="Fila do setor"></i></div>';
+  }
   function telaSetores(u) {
     return cabecalho('Setores', 'Quem cuida do quê, e com quem falar.') +
       '<div class="corpo" data-rolagem="setores"><div class="grade-setores">' +
@@ -622,7 +782,7 @@
         return '<article class="cartao cartao-setor cor-' + s.cor + '">' +
           '<div class="cabeca"><span class="icone-canal cor-' + s.cor + '">' + esc(s.nome.slice(0, 2)) + '</span><h3>' + esc(s.nome) + '</h3>' +
             '<span style="flex:1"></span>' + (meu ? '<span class="chip">Seu setor</span>' : '') + '</div>' +
-          '<p>' + esc(s.descricao) + '</p>' +
+          '<p>' + esc(s.descricao) + '</p>' + numerosSetor(s, membros) +
           '<div class="lista">' + membros.map(function (m) {
             return '<button class="pessoa" data-acao="ver-pessoa" data-id="' + m.id + '">' + R.avatar(m, 'sm', true) +
               '<div class="info"><div class="nome">' + esc(m.nome) + '</div><div class="sub">' + esc(m.cargo || '') + '</div></div></button>';
@@ -1098,6 +1258,7 @@
   function aoClicar(e) {
     var alvo = e.target.closest('[data-acao]');
     if (ui.menuStatus && !e.target.closest('.menu-status, .trocar-status')) { ui.menuStatus = false; render(); }
+    if (ui.centralAberta && !e.target.closest('.central-avisos, .botao-sino')) { ui.centralAberta = false; if (!(alvo && alvo.getAttribute('data-acao') === 'abrir-solic')) render(); }
     // foto: escuta direto no campo, porque o redesenho ao voltar do seletor de arquivos
     // tiraria o campo da página antes do "change" chegar ao documento
     if (alvo && alvo.tagName === 'INPUT' && alvo.getAttribute('data-acao') === 'foto') { alvo.onchange = trocarFoto; return; }
@@ -1203,6 +1364,8 @@
         var qtd = alvo.getAttribute('data-texto').split('\n').length;
         R.toast(qtd + (qtd === 1 ? ' código copiado' : ' códigos copiados'), 'Um por linha, pronto para colar.', {icone: 'check'});
         break;
+      case 'central': abrirCentral(); break;
+      case 'atalhos': abrirAtalhos(); break;
       case 'escolher-prioridade':
         alvo.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('ativo', b === alvo); });
         alvo.closest('.campo').querySelector('input[name=prioridade]').value = valor;
@@ -1382,7 +1545,28 @@
       if (e.key === 'Enter' && e.target.getAttribute('data-acao') === 'buscar-inicio') {
         ui.busca = e.target.value; ui.status = 'todas'; ui.tela = 'recebidas'; render();
       }
-      if (e.key === 'Escape') R.fecharModal();
+      if (e.key === 'Escape') { if (ui.centralAberta) { ui.centralAberta = false; render(); } R.fecharModal(); }
+      var digitando = e.target.matches && e.target.matches('input, textarea, select, [contenteditable]');
+      // Ctrl+K: vai para a busca
+      if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (ui.tela !== 'inicio' && ui.tela !== 'recebidas' && ui.tela !== 'enviadas') { ui.tela = 'recebidas'; ui.status = 'todas'; render(); }
+        var campoBusca = document.querySelector('.cabecalho .busca input'); if (campoBusca) { campoBusca.focus(); campoBusca.select(); }
+      }
+      // ?: atalhos
+      var interrogacao = e.key === '?' || (e.shiftKey && (e.code === 'Slash' || e.code === 'IntlRo'));
+      if (interrogacao && !digitando && !document.getElementById('modal-aberto')) { e.preventDefault(); abrirAtalhos(); }
+      // ↑ ↓: anda pela lista de solicitações
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !digitando && !document.getElementById('modal-aberto') && (ui.tela === 'recebidas' || ui.tela === 'enviadas')) {
+        var uAtual = eu(), itens = uAtual ? filtrarLista(uAtual) : [];
+        if (itens.length) {
+          e.preventDefault();
+          var pos = itens.map(function (x) { return x.id; }).indexOf(ui.solicId);
+          pos = pos < 0 ? 0 : Math.max(0, Math.min(itens.length - 1, pos + (e.key === 'ArrowDown' ? 1 : -1)));
+          ui.solicId = itens[pos].id; render();
+          var ativo = document.querySelector('.item-solic.ativo'); if (ativo) ativo.scrollIntoView({block: 'nearest'});
+        }
+      }
       // Ctrl+Shift+N: simula uma solicitação chegando (teste do aviso)
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); simularChegada(); }
       // Ctrl+N: nova solicitação
