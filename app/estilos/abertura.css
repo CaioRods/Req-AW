@@ -1,0 +1,156 @@
+/* ==========================================================================
+   ReqAW — abertura cinematográfica (≈ 4,6 s, pode pular com clique ou Esc)
+   Linha do tempo:
+     0,0 s  escuridão, poeira no ar, vinheta e grão de filme
+     0,3 s  a luz começa a descer do topo, acelerando
+     1,8 s  IMPACTO: a luz toca o horizonte → clarão, linha se abre, tremor leve
+     1,9 s  a estrela nasce do ponto de impacto (desfoque → nítido)
+     2,1 s  letras do nome entram uma a uma (desfoque 12 → 0, sobe 20 px)
+     2,7 s  frase de apoio
+     4,0 s  saída: a marca sobe e some; o app aparece por trás
+   Curvas: expo-out (.16,1,.3,1) para chegadas, cubic-in (.32,0,.67,0) para saídas.
+   ========================================================================== */
+
+.abertura {
+  --impacto-y: 46%;
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% var(--impacto-y), #120F0B 0%, #050403 70%);
+  color: #F3EFE9;
+  font-family: var(--fonte);
+  cursor: default;
+  --feixe-rgb: 196, 246, 128;
+  --feixe-nucleo: #FBFFE9;
+  animation: abertura-surgir 500ms ease-out both;
+}
+[data-feixe="ambar"] .abertura { --feixe-rgb: 255, 184, 77; --feixe-nucleo: #FFF3D6; }
+
+.abertura-poeira { position: absolute; inset: 0; width: 100%; height: 100%; }
+.abertura-vinheta { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 65% at 50% 50%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .75) 100%); }
+.abertura-grao { position: absolute; inset: -50%; pointer-events: none; opacity: .07; mix-blend-mode: screen; animation: abertura-grao .6s steps(6) infinite; }
+
+/* ---------- a luz descendo ---------- */
+.abertura-feixe { position: absolute; left: 50%; top: 0; height: var(--impacto-y); width: 0; }
+.abertura-feixe .halo {
+  position: absolute; top: 0; bottom: 0; left: -110px; width: 220px;
+  background: linear-gradient(to bottom, rgba(var(--feixe-rgb), 0), rgba(var(--feixe-rgb), .10) 45%, rgba(var(--feixe-rgb), .5));
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 50%, transparent);
+          mask-image: linear-gradient(to right, transparent, #000 50%, transparent);
+  filter: blur(20px); opacity: 0;
+  animation: abertura-aparecer 1200ms ease-out 700ms forwards;
+}
+.abertura-feixe .nucleo {
+  position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; border-radius: 6px;
+  background: linear-gradient(to bottom, rgba(var(--feixe-rgb), 0), rgba(var(--feixe-rgb), .9) 40%, var(--feixe-nucleo));
+  box-shadow: 0 0 24px 6px rgba(var(--feixe-rgb), .6), 0 0 80px 16px rgba(var(--feixe-rgb), .22);
+  transform-origin: top; transform: scaleY(0);
+  animation: abertura-descer 1500ms cubic-bezier(.7, 0, .84, 0) 300ms forwards;
+}
+.abertura-feixe .gota {
+  position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%;
+  background: radial-gradient(circle, var(--feixe-nucleo) 0%, rgba(var(--feixe-rgb), .8) 30%, rgba(var(--feixe-rgb), 0) 70%);
+  opacity: 0;
+  animation: abertura-gota 1500ms cubic-bezier(.7, 0, .84, 0) 300ms forwards;
+}
+
+/* ---------- impacto ---------- */
+.abertura-horizonte {
+  position: absolute; left: 0; right: 0; top: var(--impacto-y); height: 2px; margin-top: -1px;
+  background: radial-gradient(ellipse 50% 100% at 50% 50%, var(--feixe-nucleo) 0%, rgba(var(--feixe-rgb), .9) 12%, rgba(var(--feixe-rgb), .25) 50%, rgba(var(--feixe-rgb), 0) 100%);
+  box-shadow: 0 0 30px rgba(var(--feixe-rgb), .5);
+  transform: scaleX(0); opacity: 0;
+  animation: abertura-horizonte 1400ms cubic-bezier(.16, 1, .3, 1) 1800ms forwards;
+}
+.abertura-clarao {
+  position: absolute; left: 50%; top: var(--impacto-y); width: 1400px; height: 900px; margin: -450px 0 0 -700px; pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(var(--feixe-rgb), .32) 0%, rgba(var(--feixe-rgb), .08) 40%, rgba(var(--feixe-rgb), 0) 70%);
+  opacity: 0;
+  animation: abertura-clarao 2200ms ease-out 1780ms forwards;
+}
+.abertura-onda {
+  position: absolute; left: 50%; top: var(--impacto-y); width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  border: 1px solid rgba(var(--feixe-rgb), .7); box-shadow: 0 0 20px rgba(var(--feixe-rgb), .5), inset 0 0 20px rgba(var(--feixe-rgb), .3);
+  opacity: 0; transform: scale(.2);
+  animation: abertura-onda 1300ms cubic-bezier(.16, 1, .3, 1) 1800ms forwards;
+}
+.abertura-cena { position: absolute; inset: 0; animation: abertura-tremor 360ms ease-out 1800ms; }
+
+/* ---------- marca ---------- */
+.abertura-marca { position: absolute; left: 0; right: 0; top: var(--impacto-y); text-align: center; }
+.abertura-estrela {
+  position: absolute; left: 50%; top: 0; width: 64px; height: 64px; margin: -32px 0 0 -32px;
+  fill: var(--feixe-nucleo);
+  filter: drop-shadow(0 0 12px rgba(var(--feixe-rgb), .95)) drop-shadow(0 0 40px rgba(var(--feixe-rgb), .6));
+  opacity: 0; transform: scale(.2) rotate(-60deg);
+  animation: abertura-estrela 1100ms cubic-bezier(.16, 1, .3, 1) 1850ms forwards, abertura-estrela-sobe 900ms cubic-bezier(.16, 1, .3, 1) 2300ms forwards;
+}
+.abertura-nome {
+  margin: 0; padding-top: 52px;
+  font-size: 76px; font-weight: 500; letter-spacing: -.03em; line-height: 1;
+}
+.abertura-nome span {
+  display: inline-block; opacity: 0; filter: blur(12px); transform: translateY(22px);
+  animation: abertura-letra 900ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.abertura-nome span:nth-child(1) { animation-delay: 2100ms; }
+.abertura-nome span:nth-child(2) { animation-delay: 2150ms; }
+.abertura-nome span:nth-child(3) { animation-delay: 2200ms; }
+.abertura-nome span:nth-child(4) { animation-delay: 2300ms; }
+.abertura-nome span:nth-child(5) { animation-delay: 2350ms; }
+.abertura-nome .destaque { color: rgb(var(--feixe-rgb)); text-shadow: 0 0 30px rgba(var(--feixe-rgb), .55); font-style: italic; }
+.abertura-frase {
+  margin: 18px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .5em; color: rgba(243, 239, 233, .55);
+  opacity: 0; animation: abertura-frase 1400ms cubic-bezier(.16, 1, .3, 1) 2700ms forwards;
+}
+/* reflexo que atravessa o nome uma vez */
+.abertura-reflexo {
+  position: absolute; left: 50%; top: 52px; width: 340px; height: 80px; margin-left: -170px; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+          mask-image: linear-gradient(to right, transparent, #000 20%, #000 80%, transparent);
+}
+.abertura-reflexo::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .28), rgba(255, 255, 255, 0));
+  transform: skewX(-18deg); opacity: 0;
+  animation: abertura-reflexo 1100ms cubic-bezier(.45, 0, .2, 1) 3000ms forwards;
+}
+
+.abertura-pular {
+  position: absolute; right: 28px; bottom: 24px; padding: 8px 16px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04); color: rgba(243, 239, 233, .5);
+  font: inherit; font-size: 12px; letter-spacing: .08em; cursor: pointer; opacity: 0;
+  animation: abertura-aparecer 600ms ease-out 900ms forwards;
+  transition: color 180ms, border-color 180ms;
+}
+.abertura-pular:hover { color: #F3EFE9; border-color: rgba(var(--feixe-rgb), .5); }
+
+/* ---------- saída: a marca sobe, a luz se abre e o app aparece ---------- */
+.abertura.saindo { animation: abertura-sair 700ms cubic-bezier(.32, 0, .67, 0) forwards; pointer-events: none; }
+.abertura.saindo .abertura-marca { animation: abertura-marca-sai 520ms cubic-bezier(.32, 0, .67, 0) forwards; }
+.abertura.saindo .abertura-horizonte { animation: abertura-horizonte-abre 700ms cubic-bezier(.32, 0, .67, 0) forwards; transform: scaleX(1); opacity: 1; }
+
+/* app escondido durante a abertura e entrando por trás dela */
+.com-abertura .moldura { opacity: 0; }
+.app-entrando .moldura { animation: app-entrar 1100ms cubic-bezier(.16, 1, .3, 1) both; }
+
+@keyframes abertura-surgir { from { opacity: 0; } }
+@keyframes abertura-aparecer { to { opacity: 1; } }
+@keyframes abertura-grao { 0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); } 60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); } }
+@keyframes abertura-descer { to { transform: scaleY(1); } }
+@keyframes abertura-gota { 0% { top: -18px; opacity: 0; } 12% { opacity: 1; } 96% { opacity: 1; } 100% { top: calc(100% - 18px); opacity: 0; } }
+@keyframes abertura-horizonte { 0% { transform: scaleX(0); opacity: 0; } 8% { opacity: 1; } 100% { transform: scaleX(1); opacity: .9; } }
+@keyframes abertura-clarao { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: .35; } }
+@keyframes abertura-onda { 0% { opacity: 0; transform: scale(.2); } 15% { opacity: 1; } 100% { opacity: 0; transform: scale(14); } }
+@keyframes abertura-tremor { 0% { transform: translate(0, 0); } 20% { transform: translate(0, 3px); } 45% { transform: translate(0, -2px); } 70% { transform: translate(0, 1px); } 100% { transform: translate(0, 0); } }
+@keyframes abertura-estrela { to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes abertura-estrela-sobe { to { top: -34px; } }
+@keyframes abertura-letra { to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes abertura-frase { from { opacity: 0; letter-spacing: .9em; } to { opacity: 1; letter-spacing: .5em; } }
+@keyframes abertura-reflexo { 0% { left: -40%; opacity: 0; } 15% { opacity: 1; } 100% { left: 120%; opacity: 0; } }
+@keyframes abertura-sair { to { opacity: 0; } }
+@keyframes abertura-marca-sai { to { opacity: 0; transform: translateY(-24px); filter: blur(8px); } }
+@keyframes abertura-horizonte-abre { to { transform: scaleX(2.2) scaleY(30); opacity: 0; } }
+@keyframes app-entrar { from { opacity: 0; transform: scale(1.025); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .abertura *, .abertura { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+}

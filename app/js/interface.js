@@ -1,0 +1,237 @@
+/* ReqAW — utilidades de interface: textos, ícones, avatares, datas, temas, sons,
+   avisos pequenos (toasts) e janelas modais. */
+(function () {
+  var R = window.ReqAW = window.ReqAW || {};
+
+  // ---------- texto seguro ----------
+  R.esc = function (texto) {
+    return String(texto == null ? '' : texto).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  };
+  R.icone = function (nome, classe) { return '<svg class="icone ' + (classe || '') + '"><use href="#i-' + nome + '"/></svg>'; };
+  R.iniciais = function (nome) {
+    var partes = String(nome || '?').trim().split(/\s+/);
+    return ((partes[0] || '?')[0] + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase();
+  };
+  R.primeiroNome = function (nome) { return String(nome || '').trim().split(/\s+/)[0]; };
+
+  // ---------- avatar (foto ou iniciais na cor do setor) ----------
+  R.avatar = function (usuario, tamanho, comStatus) {
+    var classe = 'avatar ' + (tamanho || '');
+    var conteudo;
+    if (!usuario) conteudo = '<span class="' + classe + '">?</span>';
+    else if (usuario.foto) conteudo = '<span class="' + classe + ' foto"><img src="' + R.esc(usuario.foto) + '" alt=""></span>';
+    else {
+      var setor = R.Dados.setor(usuario.setorId);
+      conteudo = '<span class="' + classe + ' com-cor cor-' + (setor ? setor.cor : 'info') + '">' + R.esc(R.iniciais(usuario.nome)) + '</span>';
+    }
+    if (comStatus && usuario) return '<span class="com-status ' + R.esc(usuario.status || '') + '">' + conteudo + '</span>';
+    return conteudo;
+  };
+  R.chipSetor = function (setorId) {
+    var s = R.Dados.setor(setorId);
+    if (!s) return '';
+    return '<span class="chip setor cor-' + s.cor + '"><i class="ponto-setor"></i>' + R.esc(s.nome) + '</span>';
+  };
+  R.chipStatus = function (status) {
+    var s = R.Dados.STATUS[status] || {nome: status, classe: ''};
+    return '<span class="chip ' + s.classe + '"><i class="ponto"></i>' + s.nome + '</span>';
+  };
+  R.chipPrioridade = function (prioridade) {
+    if (!prioridade || prioridade === 'normal') return '';
+    var p = R.Dados.PRIORIDADES[prioridade];
+    return '<span class="chip ' + p.classe + '">' + p.nome + '</span>';
+  };
+  R.numero = function (n) { return n ? '#' + String(n).padStart(4, '0') : '#····'; };
+
+  // ---------- datas ----------
+  var MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  R.hora = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  R.mesmoDia = function (a, b) { var x = new Date(a), y = new Date(b); return x.toDateString() === y.toDateString(); };
+  R.quando = function (ms) {
+    var diferenca = Date.now() - ms, minutos = Math.round(diferenca / 60000);
+    if (minutos < 1) return 'agora';
+    if (minutos < 60) return 'há ' + minutos + ' min';
+    if (R.mesmoDia(ms, Date.now())) return R.hora(ms);
+    var ontem = Date.now() - 86400000;
+    if (R.mesmoDia(ms, ontem)) return 'ontem';
+    var d = new Date(ms);
+    return d.getDate() + ' ' + MESES[d.getMonth()];
+  };
+  R.dia = function (ms) {
+    if (R.mesmoDia(ms, Date.now())) return 'Hoje';
+    if (R.mesmoDia(ms, Date.now() - 86400000)) return 'Ontem';
+    return new Date(ms).toLocaleDateString('pt-BR', {day: 'numeric', month: 'long'});
+  };
+  R.dataLonga = function (ms) { return new Date(ms).toLocaleDateString('pt-BR', {day: 'numeric', month: 'long', year: 'numeric'}); };
+
+  // ==========================================================================
+  // TEMAS — Escuro e Claro são os padrões. Para criar um tema novo:
+  //   1) em tokens.css, copie o bloco [data-tema="escuro"] para [data-tema="seu-tema"]
+  //      e troque os valores (todos os papéis precisam existir);
+  //   2) acrescente o tema nesta lista, com as cores da miniatura.
+  // ==========================================================================
+  R.Temas = {
+    lista: [
+      {id: 'escuro', nome: 'Escuro', base: 'escuro', miniatura: ['#0C0A08', '#14110E', '#B8F36B']},
+      {id: 'claro', nome: 'Claro', base: 'claro', miniatura: ['#DCDDD8', '#FFFFFF', '#8FD146']},
+      {id: 'automatico', nome: 'Automático', base: null, miniatura: ['#0C0A08', '#FFFFFF', '#B8F36B']}
+    ],
+    // tema efetivo: "automatico" segue o Windows (claro/escuro do sistema)
+    resolver: function (id) {
+      if (id === 'automatico') return window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro';
+      return id || 'escuro';
+    },
+    aplicar: function (preferencias) {
+      var raiz = document.documentElement;
+      raiz.setAttribute('data-tema', R.Temas.resolver(preferencias.tema));
+      raiz.setAttribute('data-feixe', preferencias.feixe || 'limao');
+    }
+  };
+  if (window.matchMedia) {
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () {
+      if (R.Dados && R.Dados.preferencias().tema === 'automatico') R.Temas.aplicar(R.Dados.preferencias());
+    });
+  }
+
+  // ==========================================================================
+  // SONS — sintetizados na hora (Web Audio), sem arquivos de áudio.
+  // Regra: o som acompanha o "impacto" visual (luz tocando o cartão/horizonte).
+  // ==========================================================================
+  var contexto = null;
+  function audio() {
+    if (!R.Dados || !R.Dados.preferencias().som) return null;
+    try {
+      contexto = contexto || new (window.AudioContext || window.webkitAudioContext)();
+      if (contexto.state === 'suspended') contexto.resume();
+      return contexto;
+    } catch (e) { return null; }
+  }
+  function nota(ctx, frequencia, inicio, duracao, volume, tipo) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = tipo || 'sine';
+    o.frequency.setValueAtTime(frequencia, inicio);
+    g.gain.setValueAtTime(0.0001, inicio);
+    g.gain.exponentialRampToValueAtTime(volume, inicio + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, inicio + duracao);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(inicio); o.stop(inicio + duracao + 0.05);
+  }
+  function ruido(ctx, duracao) {
+    var buffer = ctx.createBuffer(1, ctx.sampleRate * duracao, ctx.sampleRate), dados = buffer.getChannelData(0);
+    for (var i = 0; i < dados.length; i++) dados[i] = Math.random() * 2 - 1;
+    var fonte = ctx.createBufferSource(); fonte.buffer = buffer;
+    return fonte;
+  }
+  R.Sons = {
+    // abertura: subida (luz descendo) → impacto grave no toque → brilho cristalino
+    abertura: function (atrasoImpacto) {
+      var ctx = audio(); if (!ctx) return;
+      var t0 = ctx.currentTime + 0.05, impacto = t0 + (atrasoImpacto || 1.8);
+      // subida: ruído filtrado abrindo + seno subindo
+      var sopro = ruido(ctx, impacto - t0 + 0.2), filtro = ctx.createBiquadFilter(), gSopro = ctx.createGain();
+      filtro.type = 'bandpass'; filtro.Q.value = 6;
+      filtro.frequency.setValueAtTime(300, t0); filtro.frequency.exponentialRampToValueAtTime(4200, impacto);
+      gSopro.gain.setValueAtTime(0.0001, t0); gSopro.gain.exponentialRampToValueAtTime(0.10, impacto - 0.05); gSopro.gain.exponentialRampToValueAtTime(0.0001, impacto + 0.15);
+      sopro.connect(filtro); filtro.connect(gSopro); gSopro.connect(ctx.destination);
+      sopro.start(t0); sopro.stop(impacto + 0.2);
+      var subida = ctx.createOscillator(), gSubida = ctx.createGain();
+      subida.type = 'sine';
+      subida.frequency.setValueAtTime(180, t0); subida.frequency.exponentialRampToValueAtTime(880, impacto);
+      gSubida.gain.setValueAtTime(0.0001, t0); gSubida.gain.exponentialRampToValueAtTime(0.05, impacto - 0.1); gSubida.gain.exponentialRampToValueAtTime(0.0001, impacto + 0.05);
+      subida.connect(gSubida); gSubida.connect(ctx.destination);
+      subida.start(t0); subida.stop(impacto + 0.1);
+      // impacto: grave que cai + estalo abafado
+      var grave = ctx.createOscillator(), gGrave = ctx.createGain();
+      grave.frequency.setValueAtTime(110, impacto); grave.frequency.exponentialRampToValueAtTime(38, impacto + 0.9);
+      gGrave.gain.setValueAtTime(0.0001, impacto); gGrave.gain.exponentialRampToValueAtTime(0.45, impacto + 0.012); gGrave.gain.exponentialRampToValueAtTime(0.0001, impacto + 1.4);
+      grave.connect(gGrave); gGrave.connect(ctx.destination);
+      grave.start(impacto); grave.stop(impacto + 1.5);
+      var estalo = ruido(ctx, 0.4), passaBaixa = ctx.createBiquadFilter(), gEstalo = ctx.createGain();
+      passaBaixa.type = 'lowpass'; passaBaixa.frequency.value = 900;
+      gEstalo.gain.setValueAtTime(0.25, impacto); gEstalo.gain.exponentialRampToValueAtTime(0.0001, impacto + 0.35);
+      estalo.connect(passaBaixa); passaBaixa.connect(gEstalo); gEstalo.connect(ctx.destination);
+      estalo.start(impacto); estalo.stop(impacto + 0.4);
+      // brilho: acorde aberto em cascata (mi, si, mi, sol#)
+      [659.25, 987.77, 1318.51, 1661.22].forEach(function (f, i) { nota(ctx, f, impacto + 0.06 + i * 0.07, 2.4 - i * 0.3, 0.05 - i * 0.008); });
+    },
+    // solicitação chegando: pequena subida + duas notas claras no toque da luz
+    notificacao: function (urgente) {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.05, toque = t + 0.7;
+      var sobe = ctx.createOscillator(), g = ctx.createGain();
+      sobe.frequency.setValueAtTime(420, t); sobe.frequency.exponentialRampToValueAtTime(1250, toque);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, toque - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, toque + 0.02);
+      sobe.connect(g); g.connect(ctx.destination); sobe.start(t); sobe.stop(toque + 0.05);
+      var notas = urgente ? [880, 1174.66, 880, 1174.66] : [987.77, 1318.51];
+      notas.forEach(function (f, i) { nota(ctx, f, toque + i * 0.11, 1.2, 0.09); });
+      nota(ctx, 82, toque, 0.5, 0.18);
+    },
+    // mensagem de chat: um "plim" curto
+    mensagem: function () {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.02;
+      nota(ctx, 1318.51, t, 0.35, 0.05); nota(ctx, 1760, t + 0.06, 0.4, 0.04);
+    }
+  };
+
+  // ---------- avisos pequenos ----------
+  R.toast = function (titulo, texto, opcoes) {
+    opcoes = opcoes || {};
+    var caixa = document.getElementById('toasts');
+    var el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = (opcoes.avatar || '<span class="icone-redondo">' + R.icone(opcoes.icone || 'check') + '</span>') +
+      '<div class="info"><b>' + R.esc(titulo) + '</b>' + (texto ? '<span>' + R.esc(texto) + '</span>' : '') + '</div>';
+    function fechar() { el.classList.add('saindo'); setTimeout(function () { el.remove(); }, 260); }
+    el.addEventListener('click', function () { if (opcoes.aoClicar) opcoes.aoClicar(); fechar(); });
+    caixa.appendChild(el);
+    setTimeout(fechar, opcoes.duracao || 4200);
+  };
+
+  // ---------- janelas modais ----------
+  R.abrirModal = function (html, opcoes) {
+    opcoes = opcoes || {};
+    R.fecharModal(true);
+    var fundo = document.createElement('div');
+    fundo.className = 'modal-fundo';
+    fundo.id = 'modal-aberto';
+    fundo.innerHTML = '<div class="modal ' + (opcoes.classe || '') + '" role="dialog" aria-modal="true">' + html + '</div>';
+    fundo.addEventListener('mousedown', function (e) { if (e.target === fundo) R.fecharModal(); });
+    document.body.appendChild(fundo);
+    var primeiro = fundo.querySelector('[autofocus], input, textarea, select');
+    if (primeiro) setTimeout(function () { primeiro.focus(); }, 60);
+    if (opcoes.aoMontar) opcoes.aoMontar(fundo.querySelector('.modal'));
+    return fundo;
+  };
+  R.fecharModal = function (imediato) {
+    var fundo = document.getElementById('modal-aberto');
+    if (!fundo) return;
+    fundo.id = '';
+    if (imediato) return fundo.remove();
+    fundo.classList.add('saindo');
+    setTimeout(function () { fundo.remove(); }, 200);
+  };
+
+  // ---------- foto: corta no centro em quadrado e reduz para 320 px ----------
+  R.prepararFoto = function (arquivo) {
+    return new Promise(function (resolver, rejeitar) {
+      if (!arquivo || !/^image\//.test(arquivo.type)) return rejeitar(new Error('Escolha uma imagem.'));
+      var leitor = new FileReader();
+      leitor.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var lado = Math.min(img.width, img.height), destino = 320;
+          var tela = document.createElement('canvas');
+          tela.width = tela.height = destino;
+          tela.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, destino, destino);
+          resolver(tela.toDataURL('image/jpeg', 0.86));
+        };
+        img.onerror = function () { rejeitar(new Error('Não foi possível ler a imagem.')); };
+        img.src = leitor.result;
+      };
+      leitor.readAsDataURL(arquivo);
+    });
+  };
+})();

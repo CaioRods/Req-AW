@@ -1,0 +1,215 @@
+/* ==========================================================================
+   CREDX + Luz — tokens do design system
+   Compatível com Chrome/Edge 109 (Windows 7 a 11):
+   sem color-mix(), sem :has(), sem aninhamento de CSS.
+   Cores com transparência usam variáveis "-rgb" + rgba(var(--x-rgb), alfa).
+   ========================================================================== */
+
+:root {
+  /* ---------- Escalas de cor (0 a 950) ---------- */
+
+  /* Primária — verde-limão (base 500) */
+  --primaria-0: #FBFFF6;   --primaria-50: #F4FDE8;  --primaria-100: #E8FBD0;
+  --primaria-200: #D8F8B0; --primaria-300: #CCF694; --primaria-400: #C2F57F;
+  --primaria-500: #B8F36B; --primaria-600: #8FD146; --primaria-700: #6AA62E;
+  --primaria-800: #4B7A21; --primaria-900: #2F4E16; --primaria-950: #1B2E0C;
+
+  /* Secundária — grafite neutro */
+  --secundaria-0: #FAFAF9;   --secundaria-50: #F2F2F0;  --secundaria-100: #E4E4E1;
+  --secundaria-200: #CACAC6; --secundaria-300: #A9A9A4; --secundaria-400: #858580;
+  --secundaria-500: #63635F; --secundaria-600: #4A4A47; --secundaria-700: #363634;
+  --secundaria-800: #262625; --secundaria-900: #181817; --secundaria-950: #0E0E0D;
+
+  /* Terciária — verde-oliva */
+  --terciaria-0: #FAFCF5;   --terciaria-50: #F1F6E4;  --terciaria-100: #E1ECC6;
+  --terciaria-200: #C9DC9C; --terciaria-300: #ADC872; --terciaria-400: #92B254;
+  --terciaria-500: #77963E; --terciaria-600: #5E7831; --terciaria-700: #485C27;
+  --terciaria-800: #34431D; --terciaria-900: #222C13; --terciaria-950: #141A0B;
+
+  /* Acento — rosa */
+  --acento-0: #FFF7FA;   --acento-50: #FEEBF2;  --acento-100: #FDD5E4;
+  --acento-200: #FAB0CB; --acento-300: #F585AE; --acento-400: #EE5E93;
+  --acento-500: #E23E7A; --acento-600: #C42A63; --acento-700: #9C214F;
+  --acento-800: #741A3C; --acento-900: #4C1228; --acento-950: #2E0A18;
+
+  /* Sucesso — verde */
+  --sucesso-0: #F6FDF6;   --sucesso-50: #E8F9E9;  --sucesso-100: #CFF2D1;
+  --sucesso-200: #A6E5AA; --sucesso-300: #77D37D; --sucesso-400: #52BF5A;
+  --sucesso-500: #38A341; --sucesso-600: #2B8434; --sucesso-700: #23672A;
+  --sucesso-800: #1B4D20; --sucesso-900: #123316; --sucesso-950: #0A1F0D;
+
+  /* Aviso — laranja */
+  --aviso-0: #FFFBF4;   --aviso-50: #FFF3E0;  --aviso-100: #FFE4BA;
+  --aviso-200: #FFCF85; --aviso-300: #FFB64D; --aviso-400: #FB9F26;
+  --aviso-500: #F08A0C; --aviso-600: #C96C08; --aviso-700: #9C520B;
+  --aviso-800: #733D0C; --aviso-900: #4A280A; --aviso-950: #2C1705;
+
+  /* Erro — vermelho */
+  --erro-0: #FFF7F7;   --erro-50: #FEEBEB;  --erro-100: #FCD2D3;
+  --erro-200: #F8A9AB; --erro-300: #F17C80; --erro-400: #E65359;
+  --erro-500: #D63339; --erro-600: #B4232A; --erro-700: #8C1C22;
+  --erro-800: #66161A; --erro-900: #420E11; --erro-950: #27080A;
+
+  /* Falha — laranja-avermelhado */
+  --falha-0: #FFF8F5;   --falha-50: #FFEDE6;  --falha-100: #FFD8C9;
+  --falha-200: #FFB79F; --falha-300: #FC9070; --falha-400: #F46A45;
+  --falha-500: #E44D27; --falha-600: #C0391B; --falha-700: #952D17;
+  --falha-800: #6C2113; --falha-900: #45150C; --falha-950: #290C06;
+
+  /* Info — azul */
+  --info-0: #F7FAFF;   --info-50: #EAF1FE;  --info-100: #D3E2FD;
+  --info-200: #ADC9FA; --info-300: #84ABF5; --info-400: #5F8DEC;
+  --info-500: #4372DD; --info-600: #335ABD; --info-700: #284594;
+  --info-800: #1F336C; --info-900: #152246; --info-950: #0C142A;
+
+  /* Neutro — cinzas */
+  --neutro-0: #FFFFFF;   --neutro-50: #F7F7F6;  --neutro-100: #EEEEEC;
+  --neutro-200: #DEDEDB; --neutro-300: #C4C4C0; --neutro-400: #A2A29E;
+  --neutro-500: #80807C; --neutro-600: #62625F; --neutro-700: #484846;
+  --neutro-800: #303030; --neutro-900: #1C1C1C; --neutro-950: #0F0F0F;
+
+  /* ---------- Tipografia ---------- */
+  /* Urbanist/Outfit se estiverem instaladas ou embutidas; senão, Segoe UI (Win 7+) */
+  --fonte: "Urbanist", "Outfit", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fonte-numeros: "Urbanist", "Outfit", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+
+  --texto-11: 11px; --texto-12: 12px; --texto-13: 13px; --texto-14: 14px;
+  --texto-16: 16px; --texto-20: 20px; --texto-24: 24px; --texto-32: 32px;
+  --texto-40: 40px; --texto-56: 56px;
+
+  --peso-leve: 300; --peso-normal: 400; --peso-medio: 500; --peso-forte: 600;
+  --espaco-letra-titulo: -0.02em;   /* números grandes e títulos: levemente apertados */
+  --espaco-letra-rotulo: 0.04em;    /* rótulos em CAIXA ALTA dos cartões */
+
+  /* ---------- Espaçamento (base 4) ---------- */
+  --esp-1: 4px;  --esp-2: 8px;  --esp-3: 12px; --esp-4: 16px;
+  --esp-5: 20px; --esp-6: 24px; --esp-8: 32px; --esp-10: 40px; --esp-12: 48px;
+
+  /* ---------- Raios ---------- */
+  --raio-xs: 8px;     /* chips pequenos, tooltips */
+  --raio-sm: 12px;    /* campos, itens de lista */
+  --raio-md: 16px;    /* cartões internos */
+  --raio-lg: 22px;    /* cartões principais */
+  --raio-xl: 28px;    /* painel iluminado */
+  --raio-2xl: 36px;   /* moldura do app */
+  --raio-pilula: 999px;
+
+  /* ---------- Movimento ---------- */
+  --transicao: 180ms cubic-bezier(.2, .7, .2, 1);
+  --transicao-lenta: 420ms cubic-bezier(.2, .7, .2, 1);
+}
+
+/* ==========================================================================
+   Tema CLARO — CREDX/Fenco: cinza-pérola, cartões brancos, pílula escura
+   ========================================================================== */
+:root,
+[data-tema="claro"] {
+  --fundo-pagina: #DCDDD8;
+  --fundo-pagina-brilho: #EEF0E8;
+  --moldura: #EEEFEB;
+  --moldura-borda: rgba(20, 20, 18, .06);
+
+  --painel: #E6E7E2;                 /* área que recebe a luz */
+  --painel-borda: rgba(20, 20, 18, .06);
+  --superficie: #FFFFFF;             /* cartões */
+  --superficie-2: #F5F5F3;           /* itens dentro de cartões */
+  --superficie-3: #ECECE9;           /* trilhos de gráficos, campos */
+  --borda: rgba(20, 20, 18, .07);
+  --borda-forte: rgba(20, 20, 18, .14);
+
+  --texto: #151514;
+  --texto-suave: #5E5E5A;
+  --texto-fraco: #94948F;
+  --texto-sobre-primaria: #151514;
+
+  --primaria: var(--primaria-500);
+  --primaria-forte: var(--primaria-700);   /* texto/ícone limão legível no claro */
+  --primaria-rgb: 184, 243, 107;
+
+  --escuro-destaque: #1A1A19;        /* barra lateral em pílula, bloco premium */
+  --escuro-destaque-texto: #F4F4F1;
+  --escuro-destaque-suave: rgba(255, 255, 255, .55);
+
+  --sucesso: var(--sucesso-500); --sucesso-fundo: var(--sucesso-50);
+  --erro: var(--erro-500);       --erro-fundo: var(--erro-50);
+  --aviso: var(--aviso-600);     --aviso-fundo: var(--aviso-50);
+  --info: var(--info-500);       --info-fundo: var(--info-50);
+  --acento: var(--acento-500);   --acento-fundo: var(--acento-50);
+
+  --serie-1: var(--primaria-600);
+  --serie-2: var(--info-400);
+  --serie-3: var(--acento-400);
+  --serie-neutra: var(--neutro-200);
+
+  --sombra-cartao: 0 1px 2px rgba(20, 20, 18, .04), 0 10px 28px -12px rgba(20, 20, 18, .12);
+  --sombra-flutuante: 0 2px 6px rgba(20, 20, 18, .06), 0 24px 48px -16px rgba(20, 20, 18, .22);
+  --sombra-moldura: 0 40px 80px -30px rgba(20, 20, 18, .35);
+  --brilho-interno: inset 0 1px 0 rgba(255, 255, 255, .9);
+
+  /* Feixe de luz no claro: limão mais escuro e discreto */
+  --feixe-rgb: 143, 209, 70;
+  --feixe-nucleo: #E8FBD0;
+  --feixe-intensidade: .55;
+}
+
+/* ==========================================================================
+   Tema ESCURO — preto quente com feixe de luz descendo sobre o painel
+   ========================================================================== */
+[data-tema="escuro"] {
+  --fundo-pagina: #0C0A08;
+  --fundo-pagina-brilho: #2A2116;
+  --moldura: #090806;
+  --moldura-borda: rgba(255, 236, 214, .07);
+
+  --painel: #0E0C0A;
+  --painel-borda: rgba(255, 236, 214, .08);
+  --superficie: #14110E;
+  --superficie-2: #1B1814;
+  --superficie-3: #24201B;
+  --borda: rgba(255, 236, 214, .07);
+  --borda-forte: rgba(255, 236, 214, .14);
+
+  --texto: #F3EFE9;
+  --texto-suave: #A9A196;
+  --texto-fraco: #6E675E;
+  --texto-sobre-primaria: #121310;
+
+  --primaria: var(--primaria-500);
+  --primaria-forte: var(--primaria-400);
+  --primaria-rgb: 184, 243, 107;
+
+  --escuro-destaque: #1E1A16;
+  --escuro-destaque-texto: #F3EFE9;
+  --escuro-destaque-suave: rgba(243, 239, 233, .55);
+
+  --sucesso: var(--sucesso-400); --sucesso-fundo: rgba(82, 191, 90, .12);
+  --erro: var(--erro-400);       --erro-fundo: rgba(230, 83, 89, .12);
+  --aviso: var(--aviso-300);     --aviso-fundo: rgba(255, 182, 77, .12);
+  --info: var(--info-300);       --info-fundo: rgba(132, 171, 245, .12);
+  --acento: var(--acento-300);   --acento-fundo: rgba(245, 133, 174, .12);
+
+  --serie-1: var(--primaria-500);
+  --serie-2: var(--info-300);
+  --serie-3: var(--acento-300);
+  --serie-neutra: #2C2722;
+
+  --sombra-cartao: inset 0 1px 0 rgba(255, 240, 220, .04), 0 12px 30px -18px rgba(0, 0, 0, .8);
+  --sombra-flutuante: inset 0 1px 0 rgba(255, 240, 220, .06), 0 24px 48px -16px rgba(0, 0, 0, .9);
+  --sombra-moldura: 0 60px 120px -40px rgba(0, 0, 0, .9);
+  --brilho-interno: inset 0 1px 0 rgba(255, 240, 220, .05);
+
+  /* Feixe de luz no escuro: limão vivo */
+  --feixe-rgb: 196, 246, 128;
+  --feixe-nucleo: #FBFFE9;
+  --feixe-intensidade: 1;
+}
+
+/* Variante de cor do feixe: âmbar dourado (como a referência original) */
+[data-feixe="ambar"] {
+  --feixe-rgb: 255, 184, 77;
+  --feixe-nucleo: #FFF3D6;
+}
+[data-tema="claro"][data-feixe="ambar"] {
+  --feixe-rgb: 240, 138, 12;
+  --feixe-nucleo: #FFE4BA;
+}

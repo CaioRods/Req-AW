@@ -1,0 +1,47 @@
+{
+  "name": "reqaw",
+  "productName": "ReqAW",
+  "version": "0.1.0",
+  "description": "ReqAW — solicitações entre setores com chat interno",
+  "author": "Caio",
+  "main": "main.js",
+  "scripts": {
+    "preparar": "node preparar.js",
+    "iniciar": "npm run preparar && electron .",
+    "icone": "node gerar-icone.js",
+    "instalador": "npm run preparar && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "br.com.reqaw.app",
+    "productName": "ReqAW",
+    "files": [
+      "main.js",
+      "preload.js",
+      "notificacao.html",
+      "app/**/*",
+      "icone.ico",
+      "icone.png",
+      "icone-bandeja.png"
+    ],
+    "directories": {
+      "output": "instalador"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "icone.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ReqAW",
+      "runAfterFinish": true
+    }
+  }
+}

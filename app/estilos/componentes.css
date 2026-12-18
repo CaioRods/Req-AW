@@ -1,0 +1,454 @@
+/* ==========================================================================
+   CREDX + Luz — componentes base
+   Depende de tokens.css. Sem color-mix, :has ou aninhamento (Chrome/Edge 109).
+   ========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  font-family: var(--fonte);
+  font-size: var(--texto-14);
+  color: var(--texto);
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, var(--fundo-pagina-brilho) 0%, var(--fundo-pagina) 70%) fixed,
+    var(--fundo-pagina);
+  -webkit-font-smoothing: antialiased;
+  transition: background var(--transicao-lenta), color var(--transicao-lenta);
+}
+
+button, input { font: inherit; color: inherit; }
+
+.icone { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.icone-sm { width: 14px; height: 14px; }
+.icone-lg { width: 22px; height: 22px; }
+
+/* ---------- Moldura do app ---------- */
+.moldura {
+  position: relative;
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  min-height: calc(100vh - 48px);
+  margin: 24px;
+  border-radius: var(--raio-2xl);
+  background: var(--moldura);
+  border: 1px solid var(--moldura-borda);
+  box-shadow: var(--sombra-moldura);
+  overflow: hidden;
+  transition: background var(--transicao-lenta);
+}
+
+/* ---------- Barra lateral: ícones em pílula ---------- */
+.lateral {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-4);
+  padding: var(--esp-6) 0;
+}
+.lateral .logo { width: 44px; height: 44px; display: grid; place-items: center; color: var(--texto); }
+.lateral .espaco { flex: 1; }
+
+.pilula-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-2);
+  border-radius: var(--raio-pilula);
+  background: var(--escuro-destaque);
+  box-shadow: var(--sombra-cartao);
+}
+[data-tema="escuro"] .pilula-nav { background: transparent; box-shadow: none; }
+
+.pilula-nav button {
+  position: relative;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border: 0; border-radius: var(--raio-pilula);
+  background: transparent;
+  color: var(--escuro-destaque-suave);
+  cursor: pointer;
+  transition: background var(--transicao), color var(--transicao);
+}
+[data-tema="escuro"] .pilula-nav button { color: var(--texto-fraco); }
+.pilula-nav button:hover { color: var(--escuro-destaque-texto); background: rgba(255, 255, 255, .08); }
+.pilula-nav button.ativo { background: var(--primaria); color: var(--texto-sobre-primaria); }
+[data-tema="escuro"] .pilula-nav button.ativo {
+  background: var(--superficie-3);
+  color: var(--primaria);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 220, .08);
+}
+/* marcador luminoso ao lado do item ativo (escuro) */
+[data-tema="escuro"] .pilula-nav button.ativo::after {
+  content: ""; position: absolute; right: -10px; top: 12px;
+  width: 3px; height: 16px; border-radius: 3px;
+  background: rgb(var(--feixe-rgb));
+  box-shadow: 0 0 10px rgba(var(--feixe-rgb), .9);
+}
+
+.avatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: var(--texto-13); font-weight: var(--peso-forte);
+  color: var(--texto-sobre-primaria);
+  background: linear-gradient(135deg, var(--primaria-300), var(--terciaria-400));
+  border: 2px solid var(--moldura);
+  flex: none;
+}
+.avatar.sm { width: 32px; height: 32px; font-size: var(--texto-11); }
+.avatar.c2 { background: linear-gradient(135deg, var(--info-200), var(--info-400)); }
+.avatar.c3 { background: linear-gradient(135deg, var(--acento-200), var(--acento-400)); }
+.avatar.c4 { background: linear-gradient(135deg, var(--aviso-200), var(--aviso-400)); }
+.pilha-avatares { display: flex; }
+.pilha-avatares .avatar + .avatar { margin-left: -10px; }
+
+/* ---------- Área de conteúdo ---------- */
+.conteudo { position: relative; padding: var(--esp-6) var(--esp-6) var(--esp-6) 0; min-width: 0; }
+
+/* Palco: cabeçalho acima do painel. É ele que contém o feixe de luz. */
+.palco { position: relative; padding-bottom: var(--esp-6); }
+
+.barra-topo { position: relative; z-index: 2; display: flex; align-items: center; gap: var(--esp-3); }
+.barra-topo .titulo { font-size: var(--texto-24); font-weight: var(--peso-medio); letter-spacing: var(--espaco-letra-titulo); margin: 0; }
+.barra-topo .espaco { flex: 1; }
+
+.saudacao-linha { position: relative; z-index: 2; display: flex; align-items: flex-end; gap: var(--esp-3); margin-top: var(--esp-12); flex-wrap: wrap; }
+.saudacao { flex: 1; min-width: 260px; }
+.saudacao h2 {
+  margin: 0;
+  font-size: var(--texto-40); font-weight: var(--peso-normal); font-style: italic;
+  letter-spacing: var(--espaco-letra-titulo); line-height: 1.1;
+}
+.saudacao h2 em { font-style: italic; color: var(--primaria-forte); }
+.saudacao p { margin: var(--esp-2) 0 0; color: var(--texto-suave); }
+.saudacao p b { color: var(--texto); font-weight: var(--peso-medio); }
+
+/* ---------- Botões ---------- */
+.botao {
+  display: inline-flex; align-items: center; gap: var(--esp-2);
+  height: 40px; padding: 0 var(--esp-4);
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: var(--texto-13); font-weight: var(--peso-medio);
+  cursor: pointer; white-space: nowrap;
+  box-shadow: var(--brilho-interno);
+  transition: background var(--transicao), border-color var(--transicao), transform var(--transicao);
+}
+.botao:hover { border-color: var(--borda-forte); }
+.botao:active { transform: translateY(1px); }
+.botao.icone-so { width: 40px; padding: 0; justify-content: center; }
+.botao.primario { background: var(--primaria); color: var(--texto-sobre-primaria); border-color: transparent; }
+.botao.primario:hover { background: var(--primaria-400); }
+[data-tema="escuro"] .botao.primario { box-shadow: 0 0 0 4px rgba(var(--primaria-rgb), .12), 0 6px 20px -6px rgba(var(--primaria-rgb), .6); }
+.botao.escuro { background: var(--escuro-destaque); color: var(--escuro-destaque-texto); border-color: transparent; }
+.botao.claro-sobre-escuro { background: #FFFFFF; color: #151514; border-color: transparent; }
+
+/* Alternador segmentado (tema, abas) */
+.segmentado {
+  display: inline-flex; gap: 2px; padding: 3px;
+  border-radius: var(--raio-pilula);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+}
+.segmentado button {
+  height: 32px; min-width: 32px; padding: 0 var(--esp-3);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; border-radius: var(--raio-pilula);
+  background: transparent; color: var(--texto-suave);
+  font-size: var(--texto-13); cursor: pointer;
+  transition: background var(--transicao), color var(--transicao);
+}
+.segmentado button.ativo { background: var(--superficie); color: var(--texto); box-shadow: var(--sombra-cartao); }
+[data-tema="escuro"] .segmentado button.ativo { background: var(--superficie-3); }
+
+/* Campo de busca em pílula */
+.busca {
+  display: flex; align-items: center; gap: var(--esp-2);
+  height: 40px; padding: 0 var(--esp-4); min-width: 240px;
+  border-radius: var(--raio-pilula);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  color: var(--texto-fraco);
+  box-shadow: var(--brilho-interno);
+}
+.busca input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--texto); }
+.busca input::placeholder { color: var(--texto-fraco); }
+
+/* ==========================================================================
+   FEIXE DE LUZ — a assinatura do visual
+   Uma coluna de luz desce do topo da moldura e "acende" a borda superior
+   do painel logo abaixo. Posição horizontal: --feixe-x (padrão 28%).
+   Uso: <div class="palco"><div class="feixe"></div> ... </div>
+        <section class="painel-iluminado"> ... </section>
+   O .feixe precisa estar no mesmo bloco de largura que o .painel-iluminado,
+   para os dois usarem o mesmo --feixe-x.
+   ========================================================================== */
+.area-luz { position: relative; --feixe-x: 28%; }
+
+.feixe {
+  position: absolute;
+  top: calc(-1 * var(--esp-6));   /* começa no topo da moldura */
+  bottom: 0;                      /* termina na borda do painel */
+  left: var(--feixe-x);
+  width: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: var(--feixe-intensidade);
+}
+/* halo largo e difuso */
+.feixe::before {
+  content: "";
+  position: absolute; top: 0; bottom: 0; left: -70px; width: 140px;
+  background: linear-gradient(to bottom,
+    rgba(var(--feixe-rgb), 0) 0%,
+    rgba(var(--feixe-rgb), .10) 35%,
+    rgba(var(--feixe-rgb), .30) 85%,
+    rgba(var(--feixe-rgb), .45) 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 50%, transparent);
+          mask-image: linear-gradient(to right, transparent, #000 50%, transparent);
+  filter: blur(14px);
+}
+/* núcleo fino e brilhante */
+.feixe::after {
+  content: "";
+  position: absolute; top: 0; bottom: 0; left: -3px; width: 6px;
+  border-radius: 6px;
+  background: linear-gradient(to bottom,
+    rgba(var(--feixe-rgb), 0) 0%,
+    rgba(var(--feixe-rgb), .85) 45%,
+    var(--feixe-nucleo) 100%);
+  box-shadow: 0 0 18px 4px rgba(var(--feixe-rgb), .55);
+  filter: blur(1px);
+  animation: feixe-pulso 5s ease-in-out infinite;
+}
+/* respingo de luz onde o feixe toca o painel */
+.feixe .respingo {
+  position: absolute; bottom: -28px; left: -360px; width: 720px; height: 56px;
+  background:
+    radial-gradient(ellipse 8% 50% at 50% 50%, var(--feixe-nucleo) 0%, rgba(var(--feixe-rgb), 0) 100%),
+    radial-gradient(ellipse 50% 40% at 50% 50%,
+      rgba(var(--feixe-rgb), .95) 0%,
+      rgba(var(--feixe-rgb), .45) 35%,
+      rgba(var(--feixe-rgb), 0) 100%);
+  filter: blur(5px);
+  animation: feixe-pulso 5s ease-in-out infinite;
+}
+
+@keyframes feixe-pulso {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .78; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .feixe::after, .feixe .respingo { animation: none; }
+}
+
+/* Painel que recebe a luz */
+.painel-iluminado {
+  position: relative;
+  border-radius: var(--raio-xl);
+  background: var(--painel);
+  border: 1px solid var(--painel-borda);
+  padding: var(--esp-3);
+  transition: background var(--transicao-lenta);
+}
+/* borda superior acesa, mais forte sob o feixe e esmaecendo para as laterais */
+.painel-iluminado::before {
+  content: "";
+  position: absolute; top: -1px; left: 14px; right: 14px; height: 2px;
+  border-radius: var(--raio-xl) var(--raio-xl) 0 0;
+  background: radial-gradient(ellipse 60% 100% at var(--feixe-x) 50%,
+    var(--feixe-nucleo) 0%,
+    rgba(var(--feixe-rgb), .95) 18%,
+    rgba(var(--feixe-rgb), .35) 60%,
+    rgba(var(--feixe-rgb), 0) 100%);
+  opacity: var(--feixe-intensidade);
+  pointer-events: none;
+}
+/* luz que escorre pela borda esquerda arredondada e clareia o topo do painel */
+.painel-iluminado::after {
+  content: "";
+  position: absolute; inset: -1px;
+  border-radius: var(--raio-xl);
+  background: radial-gradient(ellipse 45% 200px at var(--feixe-x) 0%,
+    rgba(var(--feixe-rgb), .16) 0%,
+    rgba(var(--feixe-rgb), 0) 100%);
+  box-shadow: inset 0 1px 0 rgba(var(--feixe-rgb), .22), 0 -2px 24px -10px rgba(var(--feixe-rgb), .5);
+  opacity: var(--feixe-intensidade);
+  pointer-events: none;
+}
+.painel-iluminado > * { position: relative; z-index: 1; }
+
+/* ---------- Grade do painel ---------- */
+.grade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(280px, 1.15fr);
+  gap: var(--esp-3);
+}
+.col-2 { grid-column: span 2; }
+.col-lado { grid-column: 4; grid-row: 1 / span 3; }
+
+/* ---------- Cartões ---------- */
+.cartao {
+  border-radius: var(--raio-lg);
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  box-shadow: var(--sombra-cartao);
+  padding: var(--esp-5);
+  min-width: 0;
+  transition: background var(--transicao-lenta), border-color var(--transicao);
+}
+[data-tema="escuro"] .cartao {
+  background: linear-gradient(180deg, rgba(255, 240, 220, .035), rgba(255, 240, 220, .012)), var(--superficie);
+}
+.cartao:hover { border-color: var(--borda-forte); }
+
+.cartao-topo { display: flex; align-items: center; gap: var(--esp-2); margin-bottom: var(--esp-4); }
+.cartao-topo .espaco { flex: 1; }
+.rotulo {
+  font-size: var(--texto-12); font-weight: var(--peso-medio);
+  text-transform: uppercase; letter-spacing: var(--espaco-letra-rotulo);
+  color: var(--texto-suave);
+}
+.cartao-titulo { font-size: var(--texto-16); font-weight: var(--peso-medio); margin: 0; }
+.mais-opcoes { border: 0; background: transparent; color: var(--texto-fraco); cursor: pointer; padding: 4px; border-radius: 8px; }
+.mais-opcoes:hover { color: var(--texto); background: var(--superficie-2); }
+
+.valor-grande {
+  font-family: var(--fonte-numeros);
+  font-size: var(--texto-32); font-weight: var(--peso-medio);
+  letter-spacing: var(--espaco-letra-titulo); line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.valor-grande small { font-size: var(--texto-16); color: var(--texto-suave); font-weight: var(--peso-normal); }
+
+.kpi-linha { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); }
+.kpi-rodape { display: flex; align-items: center; justify-content: space-between; margin-top: var(--esp-5); color: var(--texto-suave); font-size: var(--texto-12); }
+
+/* Etiqueta de variação */
+.variacao {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 26px; padding: 0 var(--esp-2);
+  border-radius: var(--raio-pilula);
+  font-size: var(--texto-12); font-weight: var(--peso-medio);
+}
+.variacao.sobe { color: var(--sucesso); background: var(--sucesso-fundo); }
+.variacao.desce { color: var(--erro); background: var(--erro-fundo); }
+
+/* Chips */
+.chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 26px; padding: 0 var(--esp-3);
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--borda);
+  background: var(--superficie-2);
+  font-size: var(--texto-12); color: var(--texto-suave); white-space: nowrap;
+}
+.chip.info { color: var(--info); background: var(--info-fundo); border-color: transparent; }
+.chip.erro { color: var(--erro); background: var(--erro-fundo); border-color: transparent; }
+.chip.aviso { color: var(--aviso); background: var(--aviso-fundo); border-color: transparent; }
+.chip.acento { color: var(--acento); background: var(--acento-fundo); border-color: transparent; }
+.chip.primaria { color: var(--texto-sobre-primaria); background: var(--primaria); border-color: transparent; }
+
+/* Legenda de gráfico */
+.legenda { display: flex; gap: var(--esp-4); font-size: var(--texto-12); color: var(--texto-suave); }
+.legenda span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--cor, var(--serie-1)); }
+
+/* ---------- Gráficos ---------- */
+.grafico-linha { width: 100%; height: 210px; display: block; overflow: visible; }
+.grafico-linha .grade-linha { stroke: var(--borda); stroke-width: 1; stroke-dasharray: 3 5; }
+.grafico-linha .eixo { fill: var(--texto-fraco); font-size: 11px; }
+.grafico-linha .serie { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+
+.dica {
+  position: absolute; padding: var(--esp-2) var(--esp-3);
+  border-radius: var(--raio-sm);
+  background: var(--superficie-2); border: 1px solid var(--borda-forte);
+  box-shadow: var(--sombra-flutuante);
+  font-size: var(--texto-12); color: var(--texto-suave); white-space: nowrap;
+}
+.dica b { display: block; color: var(--texto); font-size: var(--texto-16); font-weight: var(--peso-medio); margin-top: 2px; }
+
+.barras { display: flex; align-items: flex-end; gap: var(--esp-3); height: 120px; }
+.barras .barra { flex: 1; display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); height: 100%; justify-content: flex-end; }
+.barras .barra i { display: block; width: 100%; max-width: 30px; border-radius: var(--raio-pilula); background: var(--serie-neutra); transition: height var(--transicao-lenta), background var(--transicao); }
+.barras .barra.ativa i { background: var(--primaria); }
+[data-tema="escuro"] .barras .barra.ativa i { box-shadow: 0 0 18px -2px rgba(var(--primaria-rgb), .55); }
+.barras .barra span { font-size: var(--texto-11); color: var(--texto-fraco); }
+
+.medidor { position: relative; width: 190px; height: 170px; margin: 0 auto; }
+.medidor svg { width: 100%; height: 100%; overflow: visible; }
+.medidor .valor { position: absolute; left: 0; right: 0; top: 66px; text-align: center; }
+.medidor .valor .valor-grande { font-size: var(--texto-40); }
+
+.progresso { height: 10px; border-radius: var(--raio-pilula); background: var(--superficie-3); overflow: hidden; }
+.progresso i { display: block; height: 100%; border-radius: inherit; background: var(--cor, var(--primaria)); }
+
+/* ---------- Listas ---------- */
+.lista { display: flex; flex-direction: column; gap: var(--esp-1); }
+.item-lista { display: flex; align-items: center; gap: var(--esp-3); padding: var(--esp-2); margin: 0 calc(-1 * var(--esp-2)); border-radius: var(--raio-sm); transition: background var(--transicao); }
+.item-lista:hover { background: var(--superficie-2); }
+.item-lista .info { flex: 1; min-width: 0; }
+.item-lista .nome { font-weight: var(--peso-medio); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-lista .sub { font-size: var(--texto-12); color: var(--texto-fraco); }
+.item-lista .valor { font-weight: var(--peso-medio); font-variant-numeric: tabular-nums; }
+.icone-redondo { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--superficie-2); color: var(--texto); flex: none; }
+
+/* ---------- Bloco escuro de chamada (premium) ---------- */
+.bloco-chamada {
+  position: relative; overflow: hidden;
+  border-radius: var(--raio-lg);
+  background: var(--escuro-destaque);
+  color: var(--escuro-destaque-texto);
+  padding: var(--esp-5);
+  border: 1px solid var(--borda);
+}
+.bloco-chamada::before {
+  content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--primaria-rgb), .35), rgba(var(--primaria-rgb), 0) 70%);
+}
+.bloco-chamada p { color: var(--escuro-destaque-suave); font-size: var(--texto-13); margin: var(--esp-1) 0 var(--esp-4); }
+.bloco-chamada h4 { margin: 0; font-size: var(--texto-16); font-weight: var(--peso-medio); }
+
+/* ---------- Calendário em faixa ---------- */
+.faixa-dias { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-1); }
+.faixa-dias .dia {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: var(--esp-2) 0 6px; border-radius: var(--raio-pilula);
+  border: 0; background: transparent; cursor: pointer; color: var(--texto-suave);
+  font-size: var(--texto-12);
+}
+.faixa-dias .dia b { font-size: var(--texto-20); font-weight: var(--peso-normal); color: var(--texto); width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; }
+.faixa-dias .dia.ativo { background: var(--superficie-3); color: var(--texto); }
+.faixa-dias .dia.ativo b { background: var(--primaria); color: var(--texto-sobre-primaria); font-weight: var(--peso-medio); }
+
+.evento {
+  padding: var(--esp-4); border-radius: var(--raio-md);
+  background: var(--superficie-2); border: 1px solid var(--borda);
+}
+.evento + .evento { margin-top: var(--esp-2); }
+.evento .topo { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); }
+.evento h5 { margin: 0; font-size: var(--texto-14); font-weight: var(--peso-medio); }
+.evento .hora { font-size: var(--texto-12); color: var(--texto-fraco); margin-top: 2px; }
+.evento .base { display: flex; align-items: center; justify-content: space-between; margin-top: var(--esp-3); font-size: var(--texto-12); color: var(--texto-suave); }
+
+/* Seleção e foco acessíveis */
+::selection { background: rgba(var(--primaria-rgb), .45); }
+:focus-visible { outline: 2px solid var(--primaria); outline-offset: 2px; }
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 1280px) {
+  .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .col-lado { grid-column: 1 / -1; grid-row: auto; }
+}
+@media (max-width: 860px) {
+  .moldura { grid-template-columns: 1fr; margin: 0; border-radius: 0; }
+  .lateral { flex-direction: row; padding: var(--esp-3) var(--esp-4); }
+  .pilula-nav { flex-direction: row; }
+  .conteudo { padding: 0 var(--esp-4) var(--esp-4); }
+  .grade { grid-template-columns: 1fr; }
+  .col-2 { grid-column: auto; }
+  .area-luz { --feixe-x: 50%; }
+}
