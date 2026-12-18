@@ -453,3 +453,24 @@ button, input { font: inherit; color: inherit; }
   .col-2 { grid-column: auto; }
   .area-luz { --feixe-x: 50%; }
 }
+
+/* ==========================================================================
+   Onda da troca de tema (R.Temas.trocarComOnda)
+   ========================================================================== */
+.onda-tema { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
+.onda-tema .preenche, .onda-tema .anel {
+  position: absolute; left: var(--onda-x); top: var(--onda-y);
+  width: calc(var(--onda-raio) * 2); height: calc(var(--onda-raio) * 2);
+  margin: calc(var(--onda-raio) * -1) 0 0 calc(var(--onda-raio) * -1); border-radius: 50%;
+  transform: scale(0);
+  animation: onda-crescer 760ms cubic-bezier(.65, 0, .35, 1) forwards;
+}
+.onda-tema.escuro .preenche { background: radial-gradient(circle, #2B2D30 0%, #1C1D1F 70%); }
+.onda-tema.claro .preenche { background: radial-gradient(circle, #F8F8F5 0%, #E3E4DF 70%); }
+/* a frente da onda: um anel de luz na cor principal */
+.onda-tema .anel {
+  box-shadow: 0 0 0 2px rgba(var(--primaria-rgb), .9), 0 0 28px 8px rgba(var(--primaria-rgb), .45), inset 0 0 40px 6px rgba(var(--primaria-rgb), .35);
+}
+.onda-tema.saindo .preenche { animation: none; transform: scale(1); opacity: 0; transition: opacity 460ms ease; }
+.onda-tema.saindo .anel { animation: none; transform: scale(1); opacity: 0; transition: opacity 200ms ease; }
+@keyframes onda-crescer { from { transform: scale(0); } to { transform: scale(1); } }

@@ -87,6 +87,30 @@
       var raiz = document.documentElement;
       raiz.setAttribute('data-tema', R.Temas.resolver(preferencias.tema));
       raiz.setAttribute('data-feixe', preferencias.feixe || 'limao');
+    },
+    // troca de tema com uma onda: um círculo na cor de fundo do tema novo nasce no
+    // botão clicado e cresce até cobrir a tela; no fim o tema é trocado por baixo e
+    // a onda se desfaz. A frente da onda tem um anel de luz na cor principal.
+    trocarComOnda: function (novoTema, origem, aplicar) {
+      var raiz = document.documentElement;
+      var destino = R.Temas.resolver(novoTema);
+      var semMovimento = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (destino === raiz.getAttribute('data-tema') || semMovimento || document.querySelector('.onda-tema')) { aplicar(); return; }
+      var r = origem && origem.getBoundingClientRect ? origem.getBoundingClientRect() : {left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0};
+      var x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var raio = Math.ceil(Math.sqrt(Math.pow(Math.max(x, innerWidth - x), 2) + Math.pow(Math.max(y, innerHeight - y), 2))) + 40;
+      var onda = document.createElement('div');
+      onda.className = 'onda-tema ' + destino;
+      onda.style.setProperty('--onda-x', x + 'px');
+      onda.style.setProperty('--onda-y', y + 'px');
+      onda.style.setProperty('--onda-raio', raio + 'px');
+      onda.innerHTML = '<span class="preenche"></span><span class="anel"></span>';
+      document.body.appendChild(onda);
+      setTimeout(function () {
+        aplicar();
+        onda.classList.add('saindo');
+        setTimeout(function () { onda.remove(); }, 500);
+      }, 720);
     }
   };
   if (window.matchMedia) {

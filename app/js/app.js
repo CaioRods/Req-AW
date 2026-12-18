@@ -938,8 +938,10 @@
         ui.tela = destino;
         R.fecharModal(true); render(); break;
       case 'tema':
-        D.salvarPreferencias({tema: valor});
-        var topoLogin = document.querySelector('.login-topo'); if (topoLogin) topoLogin.innerHTML = botaoTema();
+        R.Temas.trocarComOnda(valor, alvo, function () {
+          D.salvarPreferencias({tema: valor});
+          var topoLogin = document.querySelector('.login-topo'); if (topoLogin) topoLogin.innerHTML = botaoTema();
+        });
         break;
       case 'ver-senha':
         var campoSenha = alvo.parentNode.querySelector('input');

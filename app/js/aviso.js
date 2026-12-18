@@ -52,9 +52,11 @@
     aplicarLuz(el, dados.setorCor);
     el.innerHTML =
       '<div class="aviso-cartao">' +
-        '<div class="aviso-contorno" aria-hidden="true"><i></i></div>' +
+        '<div class="aviso-queda" aria-hidden="true"><span class="bola"></span></div>' +
+        '<div class="aviso-aura" aria-hidden="true"><i></i></div>' +
+        '<div class="aviso-borda" aria-hidden="true"><i></i></div>' +
+        '<div class="aviso-impacto" aria-hidden="true"></div>' +
         '<div class="aviso-miolo">' +
-        '<div class="aviso-luz" aria-hidden="true"><span class="halo"></span><span class="cauda"></span><span class="gota"></span><span class="respingo"></span></div>' +
         '<div class="aviso-topo"><i class="ponto"></i>' + t.topo + ' · ' + esc(dados.numero) + '<span class="espaco"></span>agora' +
           '<button class="aviso-fechar" data-aviso="fechar" title="Fechar"><svg class="icone icone-sm"><use href="#i-fechar"/></svg></button></div>' +
         '<div class="aviso-autor">' + avatarHTML(dados, 'md') +
@@ -71,7 +73,6 @@
         '</div>' +
         '<div class="aviso-tempo"><i></i></div>' +
       '</div>' +
-        '<div class="aviso-brilho-borda" aria-hidden="true"><i></i></div>' +
       '</div>';
     return el;
   }

@@ -47,7 +47,7 @@
     } else if (logo) {
       var b = logo.getBoundingClientRect();
       if (!b.width) return;
-      alvoX = b.left + b.width / 2; alvoY = b.top + b.height / 2; escala = 18 / a.width;
+      alvoX = b.left + b.width / 2; alvoY = b.top + b.height / 2; escala = 36 / a.width;
     } else return;
     estrela.style.setProperty('--voo-x', (alvoX - (a.left + a.width / 2)) + 'px');
     estrela.style.setProperty('--voo-y', (alvoY - (a.top + a.height / 2)) + 'px');

@@ -1,86 +1,104 @@
 /* ==========================================================================
-   ReqAW — aviso de solicitação com LUZ PRESA NO CARTÃO
-   A luz nunca sai do cartão:
-     1) o cartão acende (desfoque → nítido)
-     2) um feixe desce POR DENTRO dele, do topo até a base, e se espalha no topo
-     3) a luz passa para a borda e fica circulando em volta do cartão
-     4) um brilho suave atravessa o cartão de tempos em tempos ("luz passando")
+   ReqAW — aviso de solicitação: a LUZ CAI SOBRE O CARTÃO
+   1) o cartão aparece
+   2) uma bolinha de luz desce de cima, acelerando, e cai na borda superior
+   3) no ponto da queda a borda acende (clarão + respingo para fora)
+   4) a luz passa a circular pela borda: forte perto do ponto da queda e cada
+      vez mais fraca longe dele; um brilho suave vaza para FORA do cartão
    A cor vem do setor que avisou (aviso.js define --feixe-rgb / --feixe-nucleo).
    Sem color-mix, :has ou aninhamento (Chrome/Edge 109 / Electron 22).
    ========================================================================== */
 
 .notificacao-luz {
-  --aviso-x: 30%;           /* onde o feixe desce dentro do cartão */
+  --aviso-x: 30%;           /* onde a bolinha cai (na largura do cartão) */
   --aviso-duracao: 9s;      /* tempo na tela antes de sumir sozinho */
   --raio-aviso: 22px;
-  position: fixed; top: 22px; right: 26px; width: 396px; z-index: 300;
+  --queda: 100px;           /* altura de onde a bolinha cai */
+  --pousa: 900ms;           /* momento em que a bolinha toca o cartão */
+  position: fixed; top: 118px; right: 26px; width: 396px; z-index: 300;
   pointer-events: none; font-family: var(--fonte); color: var(--texto);
 }
 
-/* moldura: 1,5 px de borda onde a luz circula */
+/* o cartão: 1,5 px de borda (o fundo dele) em volta do miolo */
 .aviso-cartao {
-  position: relative; pointer-events: auto; overflow: hidden; isolation: isolate;
-  border-radius: var(--raio-aviso); padding: 1.5px;
+  position: relative; pointer-events: auto; isolation: isolate;
+  border-radius: var(--raio-aviso); padding: 2px;
   background: var(--borda-forte);
   box-shadow: var(--sombra-flutuante);
-  opacity: 0; transform: translateY(-10px) scale(.97); filter: blur(8px);
-  animation: aviso-acender 520ms cubic-bezier(.16, 1, .3, 1) forwards;
+  opacity: 0; transform: translateY(-6px) scale(.985);
+  animation: aviso-acender 480ms cubic-bezier(.16, 1, .3, 1) forwards;
 }
-/* a luz que contorna a borda: um cone girando atrás do miolo (só aparece nos 1,5 px da borda) */
-.aviso-contorno { position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; opacity: 0; animation: aviso-surgir 600ms ease-out 1150ms forwards; }
-.aviso-contorno i, .aviso-brilho-borda i {
+
+/* --- a bolinha caindo, de fora para a borda --- */
+.aviso-queda { position: absolute; left: var(--aviso-x); top: calc(var(--queda) * -1); height: var(--queda); width: 0; z-index: 3; pointer-events: none; }
+.aviso-queda .bola {
+  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle, var(--feixe-nucleo) 0%, rgb(var(--feixe-rgb)) 45%, rgba(var(--feixe-rgb), 0) 72%);
+  box-shadow: 0 0 18px 6px rgba(var(--feixe-rgb), .55);
+  opacity: 0;
+  animation: aviso-bola var(--pousa) cubic-bezier(.55, 0, .9, .45) 120ms forwards;
+}
+.aviso-queda .bola::before {   /* rastro curto acima da bolinha */
+  content: ""; position: absolute; left: 5px; bottom: 7px; width: 4px; height: 46px; border-radius: 4px;
+  background: linear-gradient(to top, rgba(var(--feixe-rgb), .85), rgba(var(--feixe-rgb), 0));
+  -webkit-filter: blur(1px); filter: blur(1px);
+}
+
+/* --- clarão e respingo no ponto da queda (vazam para fora) --- */
+.aviso-impacto {
+  position: absolute; z-index: 3; left: var(--aviso-x); top: 0; width: 0; height: 0; pointer-events: none;
+}
+.aviso-impacto::before {   /* clarão */
+  content: ""; position: absolute; left: -60px; top: -30px; width: 120px; height: 60px; border-radius: 50%;
+  background: radial-gradient(ellipse, var(--feixe-nucleo) 0%, rgba(var(--feixe-rgb), .8) 25%, rgba(var(--feixe-rgb), 0) 70%);
+  opacity: 0; transform: scale(.2);
+  animation: aviso-clarao 1000ms cubic-bezier(.16, 1, .3, 1) calc(var(--pousa) + 100ms) forwards;
+}
+.aviso-impacto::after {    /* respingo correndo pela borda para os dois lados */
+  content: ""; position: absolute; left: -150px; top: -2px; width: 300px; height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, rgba(var(--feixe-rgb), 0), var(--feixe-nucleo) 50%, rgba(var(--feixe-rgb), 0));
+  box-shadow: 0 0 12px rgba(var(--feixe-rgb), .8);
+  opacity: 0; transform: scaleX(.05);
+  animation: aviso-respingo 1100ms cubic-bezier(.16, 1, .3, 1) calc(var(--pousa) + 100ms) forwards;
+}
+
+/* --- a borda acesa: fixa no ponto da queda + luz circulando ---
+   a máscara radial faz tudo ser forte perto do ponto da queda e fraco longe */
+.aviso-borda, .aviso-aura {
+  position: absolute; pointer-events: none; border-radius: inherit; overflow: hidden; opacity: 0;
+  -webkit-mask-image: radial-gradient(ellipse 110% 150% at var(--aviso-x) 0%, #000 0%, rgba(0, 0, 0, .6) 45%, rgba(0, 0, 0, .22) 100%);
+          mask-image: radial-gradient(ellipse 110% 150% at var(--aviso-x) 0%, #000 0%, rgba(0, 0, 0, .6) 45%, rgba(0, 0, 0, .22) 100%);
+  animation: aviso-surgir 700ms ease-out calc(var(--pousa) + 100ms) forwards;
+}
+.aviso-borda { inset: 0; z-index: 0;
+  background: radial-gradient(ellipse 45% 70% at var(--aviso-x) 0%, rgba(var(--feixe-rgb), .95), rgba(var(--feixe-rgb), 0) 100%); }
+/* aura: a mesma luz, desfocada e por trás do cartão → o brilho fica do lado de fora */
+.aviso-aura { inset: -14px; z-index: -1; border-radius: calc(var(--raio-aviso) + 14px); -webkit-filter: blur(9px); filter: blur(9px);
+  background: radial-gradient(ellipse 42% 60% at var(--aviso-x) 0%, rgba(var(--feixe-rgb), .9), rgba(var(--feixe-rgb), 0) 100%); }
+.aviso-borda i, .aviso-aura i {
   position: absolute; left: 50%; top: 50%; width: 260%; padding-bottom: 260%; margin: -130% 0 0 -130%;
   background: conic-gradient(from 0deg,
-    rgba(var(--feixe-rgb), 0) 0deg, rgba(var(--feixe-rgb), 0) 250deg,
-    rgba(var(--feixe-rgb), .6) 315deg, var(--feixe-nucleo) 340deg, rgb(var(--feixe-rgb)) 348deg,
+    rgba(var(--feixe-rgb), 0) 0deg, rgba(var(--feixe-rgb), 0) 240deg,
+    rgba(var(--feixe-rgb), .55) 310deg, var(--feixe-nucleo) 338deg, rgb(var(--feixe-rgb)) 346deg,
     rgba(var(--feixe-rgb), 0) 360deg);
-  animation: aviso-girar 4.6s linear 1150ms infinite;
+  transform: rotate(-60deg);
+  animation: aviso-girar 5.2s linear calc(var(--pousa) + 100ms) infinite;
 }
-/* o mesmo cone, desfocado, num anel de 18 px por dentro: é o brilho que vaza da borda para dentro */
-.aviso-brilho-borda {
-  position: absolute; inset: 1.5px; z-index: 2; pointer-events: none; overflow: hidden;
-  border-radius: calc(var(--raio-aviso) - 1.5px); padding: 18px; opacity: 0;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  animation: aviso-surgir-meio 600ms ease-out 1150ms forwards;
-}
-.aviso-brilho-borda i { -webkit-filter: blur(12px); filter: blur(12px); }
-/* miolo do cartão */
+.aviso-aura i { opacity: 1; }
+
+/* miolo do cartão (tampa o centro: a luz só aparece na borda e fora) */
 .aviso-miolo {
   position: relative; z-index: 1; overflow: hidden;
-  border-radius: calc(var(--raio-aviso) - 1.5px);
+  border-radius: calc(var(--raio-aviso) - 2px);
   background: var(--superficie);
   padding: var(--esp-4);
 }
+.aviso-miolo::before {   /* reflexo suave da queda dentro do cartão, perto da borda */
+  content: ""; position: absolute; left: calc(var(--aviso-x) - 110px); top: -60px; width: 220px; height: 120px; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(var(--feixe-rgb), .16), rgba(var(--feixe-rgb), 0) 70%);
+  opacity: 0; animation: aviso-surgir 900ms ease-out calc(var(--pousa) + 100ms) forwards; pointer-events: none;
+}
 .aviso-miolo > * { position: relative; z-index: 2; }
-
-/* chegada: uma gota de luz cai por dentro do cartão com um rastro curto e,
-   ao tocar a base, se desfaz — a luz então passa a contornar a borda */
-.aviso-luz { position: absolute !important; z-index: 1 !important; left: var(--aviso-x); top: 0; bottom: 0; width: 0; pointer-events: none; }
-.aviso-luz .cauda {
-  position: absolute; left: -1.5px; width: 3px; height: 90px; top: -90px; border-radius: 3px;
-  background: linear-gradient(to bottom, rgba(var(--feixe-rgb), 0), rgba(var(--feixe-rgb), .9) 80%, var(--feixe-nucleo));
-  box-shadow: 0 0 14px 3px rgba(var(--feixe-rgb), .45);
-  animation: aviso-cair 900ms cubic-bezier(.55, 0, .35, 1) 250ms forwards;
-}
-.aviso-luz .gota {
-  position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; border-radius: 50%;
-  background: radial-gradient(circle, var(--feixe-nucleo) 0%, rgba(var(--feixe-rgb), .85) 30%, rgba(var(--feixe-rgb), 0) 70%);
-  animation: aviso-cair-gota 900ms cubic-bezier(.55, 0, .35, 1) 250ms forwards;
-}
-/* clarão suave ao redor da gota enquanto ela passa */
-.aviso-luz .halo {
-  position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(var(--feixe-rgb), .22), rgba(var(--feixe-rgb), 0) 65%);
-  animation: aviso-cair-gota 900ms cubic-bezier(.55, 0, .35, 1) 250ms forwards;
-}
-/* respingo na base, onde a gota se desfaz e vira a luz da borda */
-.aviso-luz .respingo {
-  position: absolute; bottom: -14px; left: -160px; width: 320px; height: 28px; border-radius: 50%;
-  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(var(--feixe-rgb), .75), rgba(var(--feixe-rgb), 0));
-  opacity: 0; transform: scaleX(.1);
-  animation: aviso-espalhar 800ms cubic-bezier(.2, .8, .2, 1) 1100ms forwards;
-}
 
 .aviso-topo { display: flex; align-items: center; gap: var(--esp-2); font-size: var(--texto-11); letter-spacing: var(--espaco-letra-rotulo); text-transform: uppercase; color: var(--texto-suave); }
 .aviso-topo .ponto { width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--feixe-rgb)); box-shadow: 0 0 10px rgba(var(--feixe-rgb), .9); animation: aviso-piscar 1.4s ease-in-out infinite; }
@@ -104,30 +122,29 @@
 /* barra de tempo: quando termina, o aviso sai (pausa com o mouse em cima) */
 .aviso-tempo { position: absolute !important; left: 0; right: 0; bottom: 0; height: 2px; }
 .aviso-tempo i { display: block; height: 100%; transform-origin: left; background: linear-gradient(to right, rgba(var(--feixe-rgb), 0), rgb(var(--feixe-rgb))); animation: aviso-tempo var(--aviso-duracao) linear 1.2s forwards; }
-.aviso-cartao:hover .aviso-tempo i, .aviso-cartao:hover .aviso-contorno i, .aviso-cartao:hover .aviso-brilho-borda i { animation-play-state: paused; }
+.aviso-cartao:hover .aviso-tempo i, .aviso-cartao:hover .aviso-borda i, .aviso-cartao:hover .aviso-aura i { animation-play-state: paused; }
 
 /* saída: o cartão sobe e apaga */
 .notificacao-luz.saindo .aviso-cartao { animation: aviso-sair 400ms cubic-bezier(.4, 0, 1, 1) forwards; opacity: 1; filter: none; transform: none; }
 
-@keyframes aviso-acender  { to { opacity: 1; transform: none; filter: blur(0); } }
-@keyframes aviso-surgir   { to { opacity: 1; } }
-@keyframes aviso-girar    { to { transform: rotate(360deg); } }
-@keyframes aviso-surgir-meio { to { opacity: .55; } }
-@keyframes aviso-cair      { 0% { top: -90px; opacity: 1; } 85% { opacity: 1; } 100% { top: calc(100% - 90px); opacity: 0; } }
-@keyframes aviso-cair-gota { 0% { top: -16px; opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { top: calc(100% - 16px); opacity: 0; } }
-@keyframes aviso-espalhar  { 0% { opacity: 0; transform: scaleX(.1); } 30% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1.2); } }
+@keyframes aviso-acender  { to { opacity: 1; transform: none; } }
+@keyframes aviso-surgir   { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: .85; } }
+@keyframes aviso-girar    { from { transform: rotate(-60deg); } to { transform: rotate(300deg); } }
+@keyframes aviso-bola     { 0% { top: -7px; opacity: 0; } 12% { opacity: 1; } 96% { opacity: 1; transform: scale(1); } 100% { top: calc(100% - 7px); opacity: 0; transform: scale(1.6, .6); } }
+@keyframes aviso-clarao   { 0% { opacity: 0; transform: scale(.2); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes aviso-respingo { 0% { opacity: 0; transform: scaleX(.05); } 15% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1); } }
 @keyframes aviso-piscar   { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes aviso-tempo    { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes aviso-sair     { to { opacity: 0; transform: translateY(-14px) scale(.98); filter: blur(6px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .aviso-contorno i, .aviso-brilho-borda i, .aviso-topo .ponto { animation: none; }
-  .aviso-luz { display: none; }
+  .aviso-borda i, .aviso-aura i, .aviso-topo .ponto { animation: none; }
+  .aviso-queda { display: none; }
 }
 
 /* ---------- janela de notificação do PC (fundo transparente) ---------- */
 .janela-aviso, .janela-aviso body { background: transparent !important; overflow: hidden; }
-.janela-aviso .notificacao-luz { top: 24px; right: 26px; }
+.janela-aviso .notificacao-luz { top: 130px; right: 30px; }
 .janela-aviso .aviso-cartao { box-shadow: 0 2px 6px rgba(0, 0, 0, .12), 0 16px 34px -14px rgba(0, 0, 0, .45); }
 
 /* ==========================================================================
