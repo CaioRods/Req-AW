@@ -95,17 +95,17 @@ function criarBandeja() {
 }
 
 // ---------- notificação estilizada na área de trabalho ----------
-// Janela transparente no canto inferior direito, com o mesmo feixe de luz do app.
-// janela transparente alta o bastante para a luz + o cartão + os avisos de mensagem
-const LARGURA_AVISO = 470, ALTURA_AVISO = 600;
+// Janela transparente do tamanho da área de trabalho: o aviso aparece no lugar e no
+// tamanho que a pessoa escolheu no perfil (vem em dados.layout). As áreas vazias
+// deixam o clique passar para o que está atrás.
 function mostrarAviso(dados, canal) {
   canal = canal || 'aviso:mostrar';
   const area = screen.getPrimaryDisplay().workArea;
-  const posicao = {x: area.x + area.width - LARGURA_AVISO - 8, y: area.y + area.height - ALTURA_AVISO - 8};
+  const posicao = {x: area.x, y: area.y, width: area.width, height: area.height};
   const entregar = () => { janelaAviso.showInactive(); janelaAviso.webContents.send(canal, dados); };
   if (!janelaAviso || janelaAviso.isDestroyed()) {
     janelaAviso = new BrowserWindow(Object.assign({
-      width: LARGURA_AVISO, height: ALTURA_AVISO, frame: false, transparent: true, resizable: false,
+      frame: false, transparent: true, resizable: false,
       movable: false, minimizable: false, maximizable: false, fullscreenable: false,
       alwaysOnTop: true, skipTaskbar: true, focusable: false, show: false, hasShadow: false,
       backgroundColor: '#00000000',
@@ -118,7 +118,7 @@ function mostrarAviso(dados, canal) {
     janelaAviso.webContents.once('did-finish-load', entregar);
     janelaAviso.on('closed', () => { janelaAviso = null; });
   } else {
-    janelaAviso.setPosition(posicao.x, posicao.y);
+    janelaAviso.setBounds(posicao);
     entregar();
   }
   if (janela && !janela.isDestroyed() && canal === 'aviso:mostrar') janela.flashFrame(true);

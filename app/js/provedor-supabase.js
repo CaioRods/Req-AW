@@ -27,7 +27,7 @@
   // ---------- conversões banco → tela ----------
   function paraTelaPerfil(l) {
     return {id: l.id, nome: l.nome, setorId: l.setor_id, cargo: l.cargo || '', ramal: l.ramal || '', email: l.email || '',
-      telefone: l.telefone || '', sobre: l.sobre || '', foto: l.foto_url || '', status: l.status || 'disponivel', criadoEm: ms(l.criado_em)};
+      telefone: l.telefone || '', sobre: l.sobre || '', foto: l.foto_url || '', status: l.status || 'disponivel', avisos: l.avisos || null, criadoEm: ms(l.criado_em)};
   }
   // sem as chaves "lidas" e "mensagens": o estado mantém as que já tem
   function paraTelaSolicitacao(l) {
@@ -49,7 +49,7 @@
   // ---------- conversões tela → banco ----------
   function paraBancoPerfil(u) {
     return {id: u.id, nome: u.nome, setor_id: u.setorId, cargo: u.cargo, ramal: u.ramal, email: u.email,
-      telefone: u.telefone, sobre: u.sobre, foto_url: u.foto, status: u.status, atualizado_em: iso()};
+      telefone: u.telefone, sobre: u.sobre, foto_url: u.foto, status: u.status, avisos: u.avisos || null, atualizado_em: iso()};
   }
 
   // ---------- leitura completa ----------

@@ -40,11 +40,12 @@ button { font: inherit; }
   -webkit-filter: drop-shadow(0 0 6px rgba(var(--primaria-rgb), .9)) drop-shadow(0 0 18px rgba(var(--primaria-rgb), .5));
           filter: drop-shadow(0 0 6px rgba(var(--primaria-rgb), .9)) drop-shadow(0 0 18px rgba(var(--primaria-rgb), .5));
 }
-/* no claro a estrela é grafite com o brilho da cor (o limão sumiria no fundo claro) */
-[data-tema="claro"] .menu-lateral .logo-app svg { fill: #1E1F21;
-  -webkit-filter: drop-shadow(0 0 5px rgba(var(--primaria-rgb), 1)) drop-shadow(0 0 16px rgba(var(--primaria-rgb), .75));
-          filter: drop-shadow(0 0 5px rgba(var(--primaria-rgb), 1)) drop-shadow(0 0 16px rgba(var(--primaria-rgb), .75)); }
-[data-tema="claro"] .menu-lateral .logo-app::before { background: radial-gradient(circle, rgba(var(--primaria-rgb), .5), rgba(var(--primaria-rgb), .12) 42%, rgba(var(--primaria-rgb), 0) 68%); }
+/* no claro a estrela fica na cor do setor, como no escuro; um contorno fino mais
+   escuro da própria cor (--primaria-700) mantém o desenho nítido no fundo pérola */
+[data-tema="claro"] .menu-lateral .logo-app svg { fill: var(--primaria-500);
+  -webkit-filter: drop-shadow(0 0 .7px var(--primaria-700)) drop-shadow(0 0 .7px var(--primaria-700)) drop-shadow(0 1px 3px rgba(var(--primaria-rgb), 1)) drop-shadow(0 0 12px rgba(var(--primaria-rgb), .75));
+          filter: drop-shadow(0 0 .7px var(--primaria-700)) drop-shadow(0 0 .7px var(--primaria-700)) drop-shadow(0 1px 3px rgba(var(--primaria-rgb), 1)) drop-shadow(0 0 12px rgba(var(--primaria-rgb), .75)); }
+[data-tema="claro"] .menu-lateral .logo-app::before { background: radial-gradient(circle, rgba(var(--primaria-rgb), .32), rgba(var(--primaria-rgb), .08) 42%, rgba(var(--primaria-rgb), 0) 68%); }
 .marca-app .textos-marca { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
 .marca-app .nome { font-size: 21px; font-weight: var(--peso-forte); letter-spacing: -.03em; color: var(--texto); }
 .marca-app .nome em { font-style: italic; font-weight: var(--peso-medio); color: var(--primaria-forte); margin-left: 1px; }
@@ -632,3 +633,154 @@ select.entrada option { background: var(--superficie); color: var(--texto); }
 @keyframes ver-entrar { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ver-sair { to { opacity: 0; } }
 @keyframes ver-imagem { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+
+/* ==========================================================================
+   Urgência ao pedir (js/urgencia.js)
+   ========================================================================== */
+/* seletor: cada urgência com a sua cor */
+.seletor-urgencia button { transition: background 200ms, color 200ms, box-shadow 200ms; }
+form.urg-baixa .seletor-urgencia button.ativo { color: var(--texto-suave); }
+form.urg-normal .seletor-urgencia button.ativo { color: var(--primaria-forte); }
+form.urg-alta .seletor-urgencia button.ativo { color: var(--aviso); box-shadow: 0 0 0 1px rgba(255, 176, 58, .5), 0 0 16px rgba(255, 176, 58, .25); }
+form.urg-urgente .seletor-urgencia button.ativo { color: var(--erro); box-shadow: 0 0 0 1px rgba(255, 84, 84, .6), 0 0 18px rgba(255, 84, 84, .35); animation: urg-pulsar 1.2s ease-in-out infinite; }
+.seletor-urgencia button.tocou { animation: urg-toque 380ms cubic-bezier(.34, 1.56, .64, 1); }
+form.urg-urgente .seletor-urgencia button.tocou { animation: urg-tremer 420ms ease-in-out, urg-pulsar 1.2s ease-in-out 420ms infinite; }
+.dica-urgencia { margin: 8px 0 0; font-size: 12px; color: var(--texto-suave); min-height: 1.3em; }
+.dica-urgencia.trocou { animation: surgir-area 320ms cubic-bezier(.16, 1, .3, 1); }
+form.urg-alta .dica-urgencia { color: var(--aviso); }
+form.urg-urgente .dica-urgencia { color: var(--erro); }
+/* o botão de enviar acompanha a urgência */
+form.urg-alta button[type=submit].primario { background: var(--aviso-300); color: #241503; }
+form.urg-urgente button[type=submit].primario { background: var(--erro-400); color: #fff; box-shadow: 0 0 0 0 rgba(255, 84, 84, .5); animation: urg-chamar 1.4s ease-out infinite; }
+button.disparando { animation: urg-disparo 420ms cubic-bezier(.34, 1.56, .64, 1); }
+
+/* camada do efeito (por cima de tudo, sem pegar clique) */
+.efeito-envio { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
+.efeito-envio .onda {
+  position: absolute; left: var(--bx); top: var(--by); width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+  border: 2px solid rgba(var(--efeito-rgb), .9); box-shadow: 0 0 18px rgba(var(--efeito-rgb), .5);
+  opacity: 0; animation: urg-onda 900ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.efeito-envio.urg-baixa .onda { border-width: 1px; animation-duration: 1300ms; }
+.efeito-envio.urg-urgente .onda { border-width: 3px; animation-name: urg-onda-forte; }
+.efeito-envio .faisca {
+  position: absolute; left: var(--bx); top: var(--by); width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%;
+  background: rgb(var(--efeito-rgb)); box-shadow: 0 0 10px rgba(var(--efeito-rgb), .9);
+  animation: urg-faisca 650ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.efeito-envio .aviao {
+  position: absolute; left: var(--bx); top: var(--by); width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  color: rgb(var(--efeito-rgb));
+  animation: urg-voar 820ms cubic-bezier(.55, 0, .75, .3) 80ms forwards;
+}
+.efeito-envio .aviao svg {
+  width: 100%; height: 100%; fill: rgba(var(--efeito-rgb), .25); stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round;
+  transform: rotate(var(--ang));
+  -webkit-filter: drop-shadow(0 0 6px rgba(var(--efeito-rgb), .9)); filter: drop-shadow(0 0 6px rgba(var(--efeito-rgb), .9));
+}
+.efeito-envio .rastro {   /* risco de luz atrás do avião */
+  position: absolute; left: 50%; top: 50%; width: 140px; height: 3px; margin-top: -1.5px; border-radius: 3px;
+  transform-origin: 0 50%; transform: rotate(calc(var(--ang) + 135deg));
+  background: linear-gradient(90deg, rgba(var(--efeito-rgb), .85), rgba(var(--efeito-rgb), 0));
+  opacity: 0; animation: urg-rastro 820ms ease-out 80ms forwards;
+}
+.efeito-envio.urg-baixa .aviao { animation: urg-flutuar 1100ms cubic-bezier(.45, 0, .55, 1) 60ms forwards; }
+.efeito-envio.urg-baixa .rastro { display: none; }
+.efeito-envio.urg-alta .aviao { animation-duration: 640ms; }
+.efeito-envio.urg-urgente .aviao { width: 36px; height: 36px; margin: -18px 0 0 -18px; animation: urg-disparar 560ms cubic-bezier(.7, 0, .84, 0) 240ms forwards; }
+.efeito-envio.urg-urgente .rastro { width: 260px; height: 4px; }
+/* bordas da tela acendem (alta: uma vez, urgente: piscam duas vezes) */
+.efeito-envio .vinheta { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 120px 10px rgba(var(--efeito-rgb), .55); }
+.efeito-envio.urg-alta .vinheta { animation: urg-vinheta 900ms ease-out forwards; }
+.efeito-envio.urg-urgente .vinheta { box-shadow: inset 0 0 160px 24px rgba(var(--efeito-rgb), .7); animation: urg-vinheta-dupla 1200ms ease-out forwards; }
+/* o formulário: baixa desce flutuando; urgente recebe o carimbo */
+.modal.enviando-baixa { animation: urg-modal-flutuar 1100ms cubic-bezier(.45, 0, .55, 1) forwards; }
+.modal.enviando-alta { animation: urg-modal-pulso 500ms cubic-bezier(.34, 1.56, .64, 1); }
+.carimbo-urgente { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 20; }
+.carimbo-urgente span {
+  padding: 10px 26px; border: 4px solid var(--erro-400); border-radius: 14px; color: var(--erro-400);
+  font-size: 44px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  background: rgba(255, 84, 84, .08); box-shadow: 0 0 40px rgba(255, 84, 84, .35);
+  opacity: 0; transform: rotate(-10deg) scale(2.4);
+  animation: urg-carimbo 420ms cubic-bezier(.5, 0, .4, 1.4) 60ms forwards;
+}
+html.tremendo-urgente .app, html.tremendo-urgente .modal { animation: urg-tela-tremer 520ms ease-in-out; }
+
+@keyframes urg-toque { 0% { transform: scale(.92); } 60% { transform: scale(1.06); } 100% { transform: none; } }
+@keyframes urg-tremer { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+@keyframes urg-pulsar { 0%, 100% { box-shadow: 0 0 0 1px rgba(255, 84, 84, .6), 0 0 10px rgba(255, 84, 84, .25); } 50% { box-shadow: 0 0 0 1px rgba(255, 84, 84, .9), 0 0 22px rgba(255, 84, 84, .5); } }
+@keyframes urg-chamar { 0% { box-shadow: 0 0 0 0 rgba(255, 84, 84, .5); } 100% { box-shadow: 0 0 0 12px rgba(255, 84, 84, 0); } }
+@keyframes urg-disparo { 0% { transform: scale(1); } 35% { transform: scale(.9); } 100% { transform: scale(1); } }
+@keyframes urg-onda { 0% { opacity: .95; transform: scale(.4); } 100% { opacity: 0; transform: scale(5); } }
+@keyframes urg-onda-forte { 0% { opacity: 1; transform: scale(.4); } 100% { opacity: 0; transform: scale(9); } }
+@keyframes urg-faisca { 0% { opacity: 1; transform: rotate(var(--fa)) translateX(0); } 100% { opacity: 0; transform: rotate(var(--fa)) translateX(var(--fd)) scale(.3); } }
+@keyframes urg-voar { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 15% { transform: translate(calc(var(--dx) * -.03), calc(var(--dy) * -.03)) scale(1.15); } 100% { transform: translate(var(--dx), var(--dy)) scale(.7); opacity: .9; } }
+@keyframes urg-disparar { 0% { transform: translate(0, 0) scale(1.1); } 100% { transform: translate(var(--dx), var(--dy)) scale(.8); } }
+@keyframes urg-flutuar {
+  0% { transform: translate(0, 0); opacity: 1; }
+  30% { transform: translate(calc(var(--dx) * .18), calc(var(--dy) * .12 - 14px)) rotate(-8deg); }
+  60% { transform: translate(calc(var(--dx) * .45), calc(var(--dy) * .4 + 10px)) rotate(6deg); opacity: .9; }
+  100% { transform: translate(calc(var(--dx) * .8), calc(var(--dy) * .75)) rotate(-4deg); opacity: 0; }
+}
+@keyframes urg-rastro { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: .2; } }
+@keyframes urg-vinheta { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes urg-vinheta-dupla { 0% { opacity: 0; } 12% { opacity: 1; } 30% { opacity: .15; } 45% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes urg-modal-flutuar { 0% { transform: none; } 100% { transform: translateY(10px); opacity: .55; } }
+@keyframes urg-modal-pulso { 0% { transform: scale(1); } 40% { transform: scale(1.012); box-shadow: 0 0 0 2px rgba(255, 176, 58, .6), 0 0 40px rgba(255, 176, 58, .3); } 100% { transform: none; } }
+@keyframes urg-carimbo { 0% { opacity: 0; transform: rotate(-10deg) scale(2.4); } 70% { opacity: 1; transform: rotate(-10deg) scale(.94); } 100% { opacity: 1; transform: rotate(-10deg) scale(1); } }
+@keyframes urg-tela-tremer { 0%, 100% { transform: none; } 15%, 55% { transform: translate(-6px, 2px); } 35%, 75% { transform: translate(6px, -2px); } 90% { transform: translate(-2px, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .efeito-envio, .carimbo-urgente span, html.tremendo-urgente .app, html.tremendo-urgente .modal { animation: none !important; }
+}
+
+/* ==========================================================================
+   Configuração: onde os avisos aparecem (perfil)
+   ========================================================================== */
+.config-avisos { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.tela-mini {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; user-select: none;
+  background: linear-gradient(160deg, var(--superficie-2), var(--superficie-3));
+  border: 6px solid var(--superficie-3); box-shadow: inset 0 0 0 1px var(--borda), var(--sombra-cartao);
+}
+.tela-mini::after {   /* barra de tarefas */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7%; background: rgba(0, 0, 0, .18);
+}
+[data-tema="claro"] .tela-mini::after { background: rgba(0, 0, 0, .07); }
+.tela-mini .grade-guia { position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(to right, rgba(var(--primaria-rgb), .14) 1px, transparent 1px), linear-gradient(to bottom, rgba(var(--primaria-rgb), .14) 1px, transparent 1px);
+  background-size: 33.333% 50%; opacity: 0; transition: opacity 200ms; }
+.tela-mini.arrastando .grade-guia { opacity: 1; }
+.mini-aviso {
+  position: absolute; border-radius: 6px; cursor: grab; touch-action: none;
+  background: var(--superficie); border: 1px solid rgba(var(--primaria-rgb), .85);
+  box-shadow: 0 0 0 3px rgba(var(--primaria-rgb), .18), 0 6px 16px -6px rgba(0, 0, 0, .5);
+  transition: box-shadow 160ms;
+}
+.mini-aviso:hover, .tela-mini.arrastando .mini-aviso.editando { box-shadow: 0 0 0 4px rgba(var(--primaria-rgb), .3), 0 0 22px rgba(var(--primaria-rgb), .35); }
+.tela-mini.arrastando .mini-aviso.editando { cursor: grabbing; }
+.mini-aviso::before { content: ""; position: absolute; left: 12%; right: 30%; top: 20%; height: 9%; border-radius: 3px; background: var(--superficie-3); }
+.mini-aviso::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 18%; height: 14%; border-radius: 3px; background: rgba(var(--primaria-rgb), .7); }
+.mini-aviso.mensagem { border-radius: 999px; }
+.mini-aviso.mensagem::before { left: 4px; top: 50%; width: 0; height: 64%; padding-left: 64%; max-width: 30%; transform: translateY(-50%); border-radius: 50%; background: rgba(var(--primaria-rgb), .8); right: auto; }
+.mini-aviso.mensagem::after { left: 34%; right: 14%; top: 50%; bottom: auto; height: 18%; transform: translateY(-50%); background: var(--superficie-3); }
+.mini-aviso:not(.editando) { opacity: .35; border-color: var(--borda-forte); box-shadow: none; pointer-events: none; }
+.mini-aviso .rotulo-mini { position: absolute; left: 50%; bottom: 100%; margin-bottom: 4px; transform: translateX(-50%); white-space: nowrap; font-size: 10px; color: var(--texto-suave); }
+.config-avisos .controles { display: flex; flex-direction: column; gap: 16px; }
+.cantos-rapidos { display: grid; grid-template-columns: repeat(3, 34px); gap: 6px; }
+.cantos-rapidos button {
+  width: 34px; height: 26px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie-2); cursor: pointer; position: relative;
+}
+.cantos-rapidos button::after { content: ""; position: absolute; width: 10px; height: 6px; border-radius: 2px; background: var(--texto-fraco); }
+.cantos-rapidos button[data-x="0"]::after { left: 4px; } .cantos-rapidos button[data-x=".5"]::after { left: 11px; } .cantos-rapidos button[data-x="1"]::after { right: 4px; }
+.cantos-rapidos button[data-y="0"]::after { top: 4px; } .cantos-rapidos button[data-y="1"]::after { bottom: 4px; }
+.cantos-rapidos button.ativo { border-color: rgba(var(--primaria-rgb), .8); }
+.cantos-rapidos button.ativo::after, .cantos-rapidos button:hover::after { background: var(--primaria); }
+.controle-tamanho { display: flex; align-items: center; gap: 12px; }
+.controle-tamanho input[type=range] { flex: 1; accent-color: var(--primaria); }
+.controle-tamanho output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-weight: var(--peso-medio); }
+.config-avisos .rotulo-controle { font-size: 12px; color: var(--texto-suave); margin-bottom: 8px; display: block; }
+.testes-aviso { display: flex; flex-wrap: wrap; gap: 6px; }
+.testes-aviso .botao { height: 30px; font-size: 12px; padding: 0 10px; }
+.setor-fixo { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--superficie-2); border: 1px solid var(--borda); }
+.setor-fixo small { color: var(--texto-fraco); font-size: 11.5px; }
+@media (max-width: 1100px) { .config-avisos { grid-template-columns: 1fr; } }

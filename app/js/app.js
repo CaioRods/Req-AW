@@ -11,6 +11,7 @@
 
   var ui = {
     tela: 'inicio',           // inicio | recebidas | enviadas | chat | setores | perfil
+    editandoAviso: 'solicitacao',   // qual aviso está sendo posicionado no perfil
     status: 'abertas',        // abertas | resolvidas | todas (lista de solicitações)
     copiados: (function () { try { return JSON.parse(localStorage.getItem('reqaw:copiados')) || {}; } catch (e) { return {}; } })(),
     busca: '',
@@ -89,6 +90,7 @@
     if (ui.segurarRender) return;
     var u = eu();
     aplicarCorSetor(u);
+    R.Aviso.configurar(u && u.avisos);
     if (!u) {
       if (!document.querySelector('.tela-login')) montarLogin();
       if (nativo && nativo.informarPendentes) nativo.informarPendentes(0);
@@ -641,11 +643,15 @@
       return '<option value="' + s.id + '"' + (s.id === selecionado ? ' selected' : '') + '>' + esc(s.nome) + '</option>';
     }).join('');
   }
-  function camposPerfil(p) {
+  // o setor só é escolhido ao criar a conta; depois aparece fixo (só o administrador muda)
+  function camposPerfil(p, criando) {
     p = p || {};
+    var setor = D.setor(p.setorId) || {};
     return '<div class="formulario">' +
       '<label class="campo inteiro"><span>Nome completo</span><input class="entrada" name="nome" value="' + esc(p.nome) + '" required maxlength="80"></label>' +
-      '<label class="campo"><span>Setor</span><select class="entrada" name="setorId" required>' + opcoesSetor(p.setorId) + '</select></label>' +
+      (criando
+        ? '<label class="campo"><span>Setor</span><select class="entrada" name="setorId" required>' + opcoesSetor(p.setorId) + '</select></label>'
+        : '<div class="campo"><span>Setor</span><div class="setor-fixo">' + R.chipSetor(p.setorId) + '<small>Definido no cadastro da conta</small></div></div>') +
       '<label class="campo"><span>Cargo / função</span><input class="entrada" name="cargo" value="' + esc(p.cargo) + '" maxlength="60"></label>' +
       '<label class="campo"><span>Ramal</span><input class="entrada" name="ramal" value="' + esc(p.ramal) + '" maxlength="10"></label>' +
       '<label class="campo"><span>Telefone / WhatsApp</span><input class="entrada" name="telefone" value="' + esc(p.telefone) + '" maxlength="20"></label>' +
@@ -704,7 +710,7 @@
             interruptor('som', 'Som', 'Toca um som quando chega solicitação ou mensagem.') +
             interruptor('avisoPC', 'Aviso na área de trabalho', 'Mostra a luz no canto da tela com o ReqAW minimizado.') +
             '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
-              '<button class="botao" data-acao="testar-aviso">' + ic('luz', 'icone-sm') + 'Testar aviso</button>' +
+              '<button class="botao" data-acao="testar-aviso" data-valor="nova">' + ic('luz', 'icone-sm') + 'Testar aviso</button>' +
               '<button class="botao" data-acao="rever-abertura">' + ic('play', 'icone-sm') + 'Rever abertura</button>' +
             '</div>' +
           '</article>' +
@@ -729,7 +735,119 @@
               '<button class="botao" data-acao="reiniciar-demo">' + ic('trocar', 'icone-sm') + 'Reiniciar</button></div>' : '') +
           '</article>' +
         '</div>' +
+        configAvisosHTML() +
       '</div></div>';
+  }
+
+  // ---------- onde os avisos aparecem (salvo na conta) ----------
+  // a miniatura representa uma tela de 1600 × 900; as contas seguem as do aviso.js
+  function geometriaMini(tipo, conf) {
+    var mensagem = tipo === 'mensagem', e = conf.escala;
+    var w = (mensagem ? 330 : 396) * e / 1600 * 100, h = (mensagem ? 64 : 290) * e / 900 * 100;
+    var topo = mensagem ? 0 : 104 * e / 900 * 100, mx = 18 / 1600 * 100, my = 18 / 900 * 100, barra = 7;
+    return {w: w, h: h, left: mx + conf.x * Math.max(0, 100 - w - 2 * mx), top: my + topo + conf.y * Math.max(0, 100 - h - topo - 2 * my - barra),
+      livreX: 100 - w - 2 * mx, livreY: 100 - h - topo - 2 * my - barra, mx: mx, my: my + topo};
+  }
+  function estiloMini(tipo, conf) {
+    var g = geometriaMini(tipo, conf);
+    return 'left:' + g.left.toFixed(2) + '%;top:' + g.top.toFixed(2) + '%;width:' + g.w.toFixed(2) + '%;height:' + g.h.toFixed(2) + '%';
+  }
+  function configAvisosHTML() {
+    var lay = R.Aviso.layout(), qual = ui.editandoAviso || 'solicitacao', c = lay[qual];
+    function mini(tipo) {
+      return '<div class="mini-aviso ' + tipo + (tipo === qual ? ' editando' : '') + '" data-mini="' + tipo + '" style="' + estiloMini(tipo, lay[tipo]) + '">' +
+        (tipo === qual ? '<span class="rotulo-mini">Arraste</span>' : '') + '</div>';
+    }
+    var cantos = [[0, 0], [.5, 0], [1, 0], [0, 1], [.5, 1], [1, 1]].map(function (p) {
+      var ativo = Math.abs(c.x - p[0]) < .02 && Math.abs(c.y - p[1]) < .02;
+      return '<button type="button" data-acao="canto-aviso" data-x="' + p[0] + '" data-y="' + p[1] + '" class="' + (ativo ? 'ativo' : '') + '" title="' +
+        (p[1] ? 'Embaixo' : 'Em cima') + (p[0] === 0 ? ', à esquerda' : p[0] === 1 ? ', à direita' : ', no meio') + '"></button>';
+    }).join('');
+    var testes = qual === 'mensagem'
+      ? '<button class="botao" data-acao="testar-aviso" data-valor="mensagem">Mensagem</button>'
+      : '<button class="botao" data-acao="testar-aviso" data-valor="nova" data-prioridade="normal">Nova</button>' +
+        '<button class="botao" data-acao="testar-aviso" data-valor="nova" data-prioridade="urgente">Urgente</button>' +
+        '<button class="botao" data-acao="testar-aviso" data-valor="andamento">Em andamento</button>' +
+        '<button class="botao" data-acao="testar-aviso" data-valor="aguardando">Precisa de você</button>' +
+        '<button class="botao" data-acao="testar-aviso" data-valor="resolvida">Resolvida</button>';
+    return '<article class="cartao" style="grid-column:1/-1">' +
+      '<div class="cartao-topo"><span class="rotulo">Onde os avisos aparecem</span>' +
+        '<div class="segmentado"><button data-acao="posicao-aviso" data-valor="solicitacao" class="' + (qual === 'solicitacao' ? 'ativo' : '') + '">Solicitações</button>' +
+        '<button data-acao="posicao-aviso" data-valor="mensagem" class="' + (qual === 'mensagem' ? 'ativo' : '') + '">Mensagens</button></div></div>' +
+      '<div class="config-avisos">' +
+        '<div class="tela-mini" id="tela-mini"><i class="grade-guia"></i>' + mini(qual === 'mensagem' ? 'solicitacao' : 'mensagem') + mini(qual) + '</div>' +
+        '<div class="controles">' +
+          '<div><span class="rotulo-controle">Lugares rápidos</span><div class="cantos-rapidos">' + cantos + '</div></div>' +
+          '<div><span class="rotulo-controle">Tamanho</span><div class="controle-tamanho">' +
+            '<input type="range" min="80" max="130" step="5" value="' + Math.round(c.escala * 100) + '" data-tamanho-aviso>' +
+            '<output id="saida-tamanho">' + Math.round(c.escala * 100) + '%</output></div></div>' +
+          '<div><span class="rotulo-controle">Ver como fica</span><div class="testes-aviso">' + testes + '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="botao" data-acao="padrao-aviso">' + ic('trocar', 'icone-sm') + 'Voltar ao padrão</button>' +
+            '<small style="color:var(--texto-fraco)">Salvo na sua conta: vale em qualquer computador em que você entrar.</small></div>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }
+  // grava a posição/tamanho do aviso que está sendo editado (null = volta ao padrão)
+  function salvarLayoutAviso(mudanca, soVer) {
+    var u = eu(); if (!u) return;
+    var qual = ui.editandoAviso || 'solicitacao';
+    var novo = JSON.parse(JSON.stringify(R.Aviso.layout()));
+    if (mudanca === null) novo[qual] = JSON.parse(JSON.stringify(R.Aviso.PADRAO[qual]));
+    else Object.assign(novo[qual], mudanca);
+    R.Aviso.configurar(novo);
+    if (soVer) return novo;
+    D.salvarPerfil({id: u.id, avisos: novo});
+    return novo;
+  }
+  // arrastar o aviso dentro da tela em miniatura
+  function arrastarMini(e) {
+    var mini = e.target.closest && e.target.closest('.mini-aviso.editando');
+    if (!mini || e.button !== 0) return;
+    e.preventDefault();
+    var tela = document.getElementById('tela-mini'), caixa = tela.getBoundingClientRect(), qual = ui.editandoAviso || 'solicitacao';
+    var inicio = mini.getBoundingClientRect(), dx = e.clientX - inicio.left, dy = e.clientY - inicio.top;
+    var conf = Object.assign({}, R.Aviso.layout()[qual]), g = geometriaMini(qual, conf);
+    tela.classList.add('arrastando');
+    function mover(ev) {
+      var esq = (ev.clientX - dx - caixa.left) / caixa.width * 100, cima = (ev.clientY - dy - caixa.top) / caixa.height * 100;
+      conf.x = Math.max(0, Math.min(1, (esq - g.mx) / g.livreX));
+      conf.y = Math.max(0, Math.min(1, (cima - g.my) / g.livreY));
+      // perto de um canto/meio: encaixa
+      [0, .5, 1].forEach(function (v) { if (Math.abs(conf.x - v) < .04) conf.x = v; if (Math.abs(conf.y - v) < .04) conf.y = v; });
+      mini.setAttribute('style', estiloMini(qual, conf));
+      salvarLayoutAviso({x: conf.x, y: conf.y}, true);
+    }
+    function soltar() {
+      document.removeEventListener('mousemove', mover);
+      document.removeEventListener('mouseup', soltar);
+      tela.classList.remove('arrastando');
+      salvarLayoutAviso({x: conf.x, y: conf.y});
+    }
+    document.addEventListener('mousemove', mover);
+    document.addEventListener('mouseup', soltar);
+  }
+  // aviso de exemplo (configurações): mostra como cada momento aparece
+  function testarAviso(tipo, prioridade) {
+    var u = eu(); if (!u) return;
+    var p = D.preferencias(), som = p.som && !ocupado();
+    var outros = D.usuarios().filter(function (x) { return x.setorId !== u.setorId; });
+    var autor = outros[Math.floor(Math.random() * outros.length)] || u, setor = setorDe(autor.setorId);
+    var base = {autorNome: autor.nome, autorFoto: autor.foto && autor.foto.length < 300000 ? autor.foto : '', autorIniciais: R.iniciais(autor.nome), setorNome: setor.nome, setorCor: setor.cor};
+    if (tipo === 'mensagem') {
+      R.Aviso.mensagem(Object.assign(base, {conversaId: 'setor-' + u.setorId, canal: '', texto: 'É assim que chega uma mensagem. Mude o lugar e o tamanho como preferir!'}),
+        {som: som, aoAbrir: function () {}});
+      return;
+    }
+    var exemplos = {
+      nova: ['Cadastrar 3 códigos de produto', '123123 · 512351 · 88231'],
+      andamento: ['Alteração de CFOP do produto 382003', ''],
+      aguardando: ['Falta o número único do pedido', 'Pode mandar o número para eu seguir?'],
+      resolvida: ['IPI de 3,25% cadastrado no produto 382003', '']
+    };
+    var ex = exemplos[tipo] || exemplos.nova, prio = prioridade || 'normal';
+    R.Aviso.mostrar(Object.assign(base, {id: null, numero: '#Exemplo', titulo: ex[0], resumo: ex[1], tipo: 'Exemplo', tipoAviso: tipo,
+      prioridade: prio, prioridadeNome: D.PRIORIDADES[prio].nome}), {som: som, aoAbrir: function () {}});
   }
 
   // ==========================================================================
@@ -777,7 +895,7 @@
     var setores = D.setores().filter(function (s) { return s.id !== u.setorId; });
     R.abrirModal(
       cabecalhoModal('enviar', 'Nova solicitação') +
-      '<form data-form="nova-solicitacao" data-zona-anexo="nova"><div class="formulario">' +
+      '<form data-form="nova-solicitacao" data-zona-anexo="nova" class="urg-normal"><div class="formulario">' +
         '<div class="campo inteiro"><span><i class="passo-numero">1</i>Para qual setor?</span><div class="escolha-setores">' + setores.map(function (s) {
           return '<button type="button" class="cor-' + s.cor + (s.id === setorPadrao ? ' ativo' : '') + '" data-acao="escolher-setor" data-valor="' + s.id + '">' +
             '<b><i class="ponto-setor"></i>' + esc(s.nome) + '</b><span>' + esc(s.descricao || '') + '</span></button>';
@@ -785,9 +903,9 @@
         '<div class="campo inteiro" id="area-tipo">' + areaTipo(setorPadrao, null) + '</div>' +
         '<div class="campo inteiro" id="area-campos"></div>' +
         '<div class="campo inteiro" id="area-anexos">' + areaAnexosNova() + '</div>' +
-        '<div class="campo inteiro"><span>Urgência</span><div class="segmentado" style="display:flex">' + ['baixa', 'normal', 'alta', 'urgente'].map(function (p) {
+        '<div class="campo inteiro"><span>Urgência</span><div class="segmentado seletor-urgencia" style="display:flex">' + ['baixa', 'normal', 'alta', 'urgente'].map(function (p) {
           return '<button type="button" style="flex:1" data-acao="escolher-prioridade" data-valor="' + p + '" class="' + (p === 'normal' ? 'ativo' : '') + '">' + D.PRIORIDADES[p].nome + '</button>';
-        }).join('') + '</div><input type="hidden" name="prioridade" value="normal"></div>' +
+        }).join('') + '</div><input type="hidden" name="prioridade" value="normal"><p class="dica-urgencia">' + R.Urgencia.DICAS.normal + '</p></div>' +
       '</div>' +
       '<p class="erro-form" style="color:var(--erro);margin:12px 0 0;min-height:1em"></p>' +
       '<div class="modal-rodape"><button type="button" class="botao" data-acao="fechar-modal">Cancelar</button>' +
@@ -832,7 +950,7 @@
 
   function abrirCriarPerfil() {
     R.abrirModal(cabecalhoModal('usuario', 'Criar perfil') +
-      '<form data-form="novo-perfil">' + camposPerfil({}) +
+      '<form data-form="novo-perfil">' + camposPerfil({}, true) +
       '<div class="modal-rodape"><button type="button" class="botao" data-acao="fechar-modal">Cancelar</button>' +
       '<button class="botao primario" type="submit">Criar e entrar</button></div></form>');
   }
@@ -864,10 +982,9 @@
     tipoAviso = tipoAviso || 'nova';
     var autor = D.usuario(autorId || s.autorId), p = D.preferencias();
     var setor = D.setor(autor ? autor.setorId : s.setorOrigem) || {nome: '', cor: 'info'};
-    var destacada = tipoAviso === 'nova' && (s.prioridade === 'alta' || s.prioridade === 'urgente');
     var dados = {
       id: s.id, numero: R.numero(s.numero), titulo: s.titulo, resumo: tipoAviso === 'nova' ? (R.TiposSolicitacao.resumo(s) || s.descricao) : '', tipo: s.tipo, tipoAviso: tipoAviso,
-      prioridade: s.prioridade, prioridadeNome: destacada ? D.PRIORIDADES[s.prioridade].nome : '', urgente: destacada && s.prioridade === 'urgente',
+      prioridade: s.prioridade, prioridadeNome: (D.PRIORIDADES[s.prioridade] || {}).nome || '', urgente: s.prioridade === 'urgente', layout: R.Aviso.layout(),
       autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
       autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
       som: p.som && !ocupado(), tema: raiz.getAttribute('data-tema'), feixe: p.feixe
@@ -888,7 +1005,7 @@
       conversaId: c.id, texto: m.texto || (m.anexos && m.anexos.length ? (m.anexos.length === 1 ? 'Enviou uma imagem' : 'Enviou ' + m.anexos.length + ' imagens') : ''), canal: c.tipo === 'setor' ? setorDe(c.setorId).nome : '',
       autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
       autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
-      som: p.som && !ocupado(), tema: raiz.getAttribute('data-tema')
+      som: p.som && !ocupado(), tema: raiz.getAttribute('data-tema'), layout: R.Aviso.layout()
     };
     var focado = document.hasFocus() && document.visibilityState === 'visible';
     if (nativo && !focado) { if (p.avisoPC && nativo.notificarChat) nativo.notificarChat(dados); return; }
@@ -1089,6 +1206,7 @@
       case 'escolher-prioridade':
         alvo.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('ativo', b === alvo); });
         alvo.closest('.campo').querySelector('input[name=prioridade]').value = valor;
+        R.Urgencia.marcar(alvo.closest('form'), valor);
         break;
       case 'menu-status': ui.menuStatus = !ui.menuStatus; render(); break;
       case 'status-perfil':
@@ -1097,7 +1215,10 @@
         R.toast('Status: ' + D.STATUS_PERFIL[valor].nome, valor === 'ocupado' ? 'Os avisos continuam chegando, mas sem som.' : valor === 'ausente' ? 'Os outros setores veem que você saiu.' : 'Você recebe os avisos normalmente.', {icone: 'check'});
         break;
       case 'remover-foto': D.salvarPerfil({id: u.id, foto: ''}); break;
-      case 'testar-aviso': simularChegada(); break;
+      case 'testar-aviso': testarAviso(valor || 'nova', alvo.getAttribute('data-prioridade')); break;
+      case 'posicao-aviso': ui.editandoAviso = valor; render(); break;
+      case 'canto-aviso': salvarLayoutAviso({x: +alvo.getAttribute('data-x'), y: +alvo.getAttribute('data-y')}); break;
+      case 'padrao-aviso': salvarLayoutAviso(null); break;
       case 'rever-abertura':
         R.Abertura.exibir();
         break;
@@ -1147,16 +1268,24 @@
         if (lido.valores.nota) dados.notaNumero = lido.valores.nota;
         if (lido.valores.empresa) dados.notaFornecedor = lido.valores.empresa;
       }
-      var s = D.criarSolicitacao(dados, u);
-      R.Anexos.limpar('nova');
-      etapaVista[s.id] = s.status;
-      andarDemonstracao(s);
-      R.fecharModal();
-      ui.tela = 'enviadas'; ui.status = 'abertas'; ui.busca = ''; ui.solicId = s.id;
-      render();
-      R.toast('Solicitação ' + R.numero(s.numero) + ' enviada', 'O ' + (D.setor(s.setorDestino) || {}).nome + ' foi avisado agora.', {icone: 'enviar'});
+      if (form.classList.contains('enviando')) return;
+      form.classList.add('enviando');
+      erro.textContent = '';
+      // primeiro o efeito da urgência, depois a solicitação sai de verdade
+      R.Urgencia.enviar(dados.prioridade, form.querySelector('button[type=submit]'), form.closest('.modal')).then(function () {
+        var s = D.criarSolicitacao(dados, u);
+        R.Anexos.limpar('nova');
+        etapaVista[s.id] = s.status;
+        andarDemonstracao(s);
+        R.fecharModal();
+        ui.tela = 'enviadas'; ui.status = 'abertas'; ui.busca = ''; ui.solicId = s.id;
+        render();
+        var textos = {baixa: 'Sem pressa: o ', normal: 'O ', alta: 'Prioridade alta: o ', urgente: 'URGENTE: o '};
+        R.toast('Solicitação ' + R.numero(s.numero) + ' enviada', (textos[s.prioridade] || 'O ') + (D.setor(s.setorDestino) || {}).nome + ' foi avisado agora.', {icone: s.prioridade === 'urgente' ? 'alerta' : 'enviar'});
+      });
     } else if (tipo === 'perfil') {
-      if (!dados.nome || !dados.setorId) return;
+      if (!dados.nome) return;
+      delete dados.setorId;   // o setor não muda pelo perfil
       dados.id = u.id;
       D.salvarPerfil(dados).then(function () { R.toast('Perfil salvo', 'Suas informações foram atualizadas.'); });
     } else if (tipo === 'novo-perfil') {
@@ -1223,16 +1352,25 @@
       agendarRender();
     };
     document.addEventListener('click', aoClicar);
+    document.addEventListener('mousedown', arrastarMini);
     document.addEventListener('submit', aoEnviar);
     document.addEventListener('input', function (e) {
       var el = e.target;
       if (el.hasAttribute('data-rascunho')) ui.rascunhos[el.getAttribute('data-rascunho')] = el.value;
       if (el.hasAttribute('data-auto')) ajustarAltura(el);
       if (el.getAttribute('data-acao') === 'buscar') { ui.busca = el.value; render(); }
+      // tamanho do aviso: mostra ao vivo, grava ao soltar (change)
+      if (el.hasAttribute('data-tamanho-aviso')) {
+        var escala = +el.value / 100, qual = ui.editandoAviso || 'solicitacao';
+        document.getElementById('saida-tamanho').textContent = el.value + '%';
+        var novo = salvarLayoutAviso({escala: escala}, true);
+        var mini = document.querySelector('.mini-aviso.editando'); if (mini) mini.setAttribute('style', estiloMini(qual, novo[qual]));
+      }
     });
     document.addEventListener('change', function (e) {
       var el = e.target, u = eu();
       if (el.hasAttribute('data-preferencia')) { var p = {}; p[el.getAttribute('data-preferencia')] = el.checked; D.salvarPreferencias(p); }
+      if (el.hasAttribute('data-tamanho-aviso')) salvarLayoutAviso({escala: +el.value / 100});
     });
     document.addEventListener('keydown', function (e) {
       // Enter envia; Shift+Enter quebra linha

@@ -181,8 +181,12 @@
       [659.25, 987.77, 1318.51, 1661.22].forEach(function (f, i) { nota(ctx, f, impacto + 0.06 + i * 0.07, 2.4 - i * 0.3, 0.05 - i * 0.008); });
     },
     // solicitação chegando: pequena subida + duas notas claras no toque da luz
-    notificacao: function (urgente) {
+    // nivel: baixa | normal | alta | urgente (true = urgente, para quem chamava assim)
+    notificacao: function (nivel) {
       var ctx = audio(); if (!ctx) return;
+      var urgente = nivel === true || nivel === 'urgente';
+      if (nivel === 'baixa') { var tb = ctx.currentTime + 0.75; nota(ctx, 783.99, tb, 0.9, 0.04); nota(ctx, 1046.5, tb + 0.12, 1, 0.03); return; }
+      if (nivel === 'alta') { var ta = ctx.currentTime + 0.75; [987.77, 1318.51, 1567.98].forEach(function (f, i) { nota(ctx, f, ta + i * 0.1, 1, 0.08); }); nota(ctx, 82, ta, 0.5, 0.16); return; }
       var t = ctx.currentTime + 0.05, toque = t + 0.7;
       var sobe = ctx.createOscillator(), g = ctx.createGain();
       sobe.frequency.setValueAtTime(420, t); sobe.frequency.exponentialRampToValueAtTime(1250, toque);
@@ -206,6 +210,47 @@
       }
       gota(t, 240, 760, 0.075, 0.24);
       gota(t + 0.08, 980, 460, 0.09, 0.08);
+    },
+    // solicitação resolvida: arpejo maior subindo (dó, mi, sol, dó)
+    sucesso: function () {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.25;
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { nota(ctx, f, t + i * 0.09, 1.1 - i * 0.15, 0.07); });
+    },
+    // precisa de você: "dim-dom" descendo, duas vezes
+    alerta: function () {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.1;
+      [[880, 0], [659.25, 0.16], [880, 0.5], [659.25, 0.66]].forEach(function (n) { nota(ctx, n[0], t + n[1], 0.45, 0.08, 'triangle'); });
+    },
+    // em andamento: toque curto e macio
+    andamento: function () {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.1;
+      nota(ctx, 659.25, t, 0.5, 0.05); nota(ctx, 987.77, t + 0.1, 0.7, 0.05);
+    },
+    // envio de solicitação: um som por urgência
+    envio: function (nivel) {
+      var ctx = audio(); if (!ctx) return;
+      var t = ctx.currentTime + 0.02;
+      // sopro que acompanha o avião
+      var sopro = ruido(ctx, 0.7), filtro = ctx.createBiquadFilter(), g = ctx.createGain();
+      filtro.type = 'bandpass'; filtro.Q.value = 3;
+      var rapido = nivel === 'urgente' ? 0.35 : nivel === 'alta' ? 0.45 : nivel === 'baixa' ? 0.7 : 0.55;
+      filtro.frequency.setValueAtTime(500, t); filtro.frequency.exponentialRampToValueAtTime(nivel === 'baixa' ? 1500 : 3800, t + rapido);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(nivel === 'baixa' ? 0.03 : 0.07, t + rapido * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + rapido + 0.1);
+      sopro.connect(filtro); filtro.connect(g); g.connect(ctx.destination); sopro.start(t); sopro.stop(t + 0.7);
+      if (nivel === 'baixa') { nota(ctx, 659.25, t + 0.35, 0.8, 0.035); return; }
+      if (nivel === 'normal' || !nivel) { nota(ctx, 987.77, t + 0.32, 0.7, 0.05); nota(ctx, 1318.51, t + 0.42, 0.8, 0.045); return; }
+      if (nivel === 'alta') { [880, 1174.66, 1567.98].forEach(function (f, i) { nota(ctx, f, t + 0.25 + i * 0.08, 0.7, 0.06); }); return; }
+      // urgente: sirene curta de dois tons + batida grave
+      var sirene = ctx.createOscillator(), gs = ctx.createGain();
+      sirene.type = 'triangle';
+      sirene.frequency.setValueAtTime(700, t);
+      [0.18, 0.36, 0.54, 0.72].forEach(function (d, i) { sirene.frequency.setValueAtTime(i % 2 ? 700 : 1050, t + d); });
+      gs.gain.setValueAtTime(0.0001, t); gs.gain.exponentialRampToValueAtTime(0.06, t + 0.03); gs.gain.setValueAtTime(0.06, t + 0.8); gs.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      sirene.connect(gs); gs.connect(ctx.destination); sirene.start(t); sirene.stop(t + 1);
+      nota(ctx, 70, t, 0.6, 0.25);
     },
     // mensagem de chat: um "plim" curto
     mensagem: function () {

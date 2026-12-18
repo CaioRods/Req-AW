@@ -28,10 +28,10 @@
   -webkit-filter: drop-shadow(0 0 10px rgba(var(--cor-estrela), .9)) drop-shadow(0 0 28px rgba(var(--cor-estrela), .5));
           filter: drop-shadow(0 0 10px rgba(var(--cor-estrela), .9)) drop-shadow(0 0 28px rgba(var(--cor-estrela), .5));
 }
+/* no claro: mesma estrela colorida, com contorno fino para não sumir no fundo pérola */
 [data-tema="claro"] .abertura-estrela path {
-  fill: #1E1F21;
-  -webkit-filter: drop-shadow(0 0 8px rgba(var(--cor-estrela), 1)) drop-shadow(0 0 22px rgba(var(--cor-estrela), .8));
-          filter: drop-shadow(0 0 8px rgba(var(--cor-estrela), 1)) drop-shadow(0 0 22px rgba(var(--cor-estrela), .8));
+  -webkit-filter: drop-shadow(0 0 .8px rgba(0, 0, 0, .35)) drop-shadow(0 0 8px rgba(var(--cor-estrela), 1)) drop-shadow(0 0 22px rgba(var(--cor-estrela), .8));
+          filter: drop-shadow(0 0 .8px rgba(0, 0, 0, .35)) drop-shadow(0 0 8px rgba(var(--cor-estrela), 1)) drop-shadow(0 0 22px rgba(var(--cor-estrela), .8));
 }
 .abertura-estrela .bloom { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--cor-estrela), .45), rgba(var(--cor-estrela), 0) 62%); }
 .abertura.impacto .abertura-estrela { animation: abertura-nascer 900ms cubic-bezier(.2, 1.4, .4, 1) forwards; }

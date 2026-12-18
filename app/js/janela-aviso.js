@@ -10,11 +10,13 @@
   function prepararTema(dados) {
     somLigado = dados.som !== false;
     document.documentElement.setAttribute('data-tema', dados.tema || 'escuro');
+    // lugar e tamanho escolhidos pela pessoa (salvos na conta)
+    R.Aviso.configurar(dados.layout);
   }
   // esconde a janela quando não sobrou nenhum aviso nem bolha
   function talvezEsconder() {
     setTimeout(function () {
-      if (!document.querySelector('.notificacao-luz, .bolha-chat')) { mouseSobre(false); nativo.fecharAviso(); }
+      if (!document.querySelector('.notificacao-luz:not(.saindo), .bolha-chat:not(.saindo)')) { mouseSobre(false); nativo.fecharAviso(); }
     }, 80);
   }
 
@@ -39,7 +41,7 @@
   var sobre = false;
   function mouseSobre(valor) { if (valor !== sobre) { sobre = valor; nativo.mouseSobreAviso(valor); } }
   document.addEventListener('mousemove', function (e) {
-    mouseSobre(!!(e.target.closest && e.target.closest('.aviso-cartao, .bolha-chat')));
+    mouseSobre(!!(e.target.closest && e.target.closest('.aviso-cartao, .bolha-chat, .aviso-mais')));
   });
   document.addEventListener('mouseleave', function () { mouseSobre(false); });
 })();
