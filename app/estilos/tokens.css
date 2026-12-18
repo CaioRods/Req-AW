@@ -215,3 +215,38 @@
   --feixe-rgb: 240, 138, 12;
   --feixe-nucleo: #FFE4BA;
 }
+
+/* ==========================================================================
+   COR DO SETOR — depois do login, a cor principal do sistema (o limão) passa
+   a ser a cor do setor da conta: <html data-cor-setor="info|acento|aviso|ciano|falha">.
+   Fiscal (primaria) continua limão. O limão "fixo" do setor Fiscal fica em --lima-*.
+   ========================================================================== */
+:root { --lima-200: #D8F8B0; --lima-300: #CCF694; --lima-500: #B8F36B; --lima-600: #8FD146; --lima-rgb: 184, 243, 107; }
+
+[data-cor-setor="info"] {   /* Cadastro — azul */
+  --primaria-0: #F7FAFF; --primaria-50: #EEF3FF; --primaria-100: #DCE7FF; --primaria-200: #C3D5FF; --primaria-300: #A9C2FF;
+  --primaria-400: #93B2FF; --primaria-500: #84A8FF; --primaria-600: #5C84F0; --primaria-700: #3F66D6; --primaria-800: #2E4CA3;
+  --primaria-900: #1F3470; --primaria-950: #121F45; --primaria-rgb: 132, 168, 255;
+}
+[data-cor-setor="acento"] { /* Compras — rosa */
+  --primaria-0: #FFF8FB; --primaria-50: #FFF1F6; --primaria-100: #FFE3EE; --primaria-200: #FFCFE1; --primaria-300: #FFB8D3;
+  --primaria-400: #FFA3C6; --primaria-500: #FF8DB8; --primaria-600: #F0669C; --primaria-700: #D0457E; --primaria-800: #9E2F5E;
+  --primaria-900: #6A1F3F; --primaria-950: #401226; --primaria-rgb: 255, 141, 184;
+}
+[data-cor-setor="aviso"] {  /* Financeiro — âmbar */
+  --primaria-0: #FFFBF4; --primaria-50: #FFF7EA; --primaria-100: #FFF0D6; --primaria-200: #FFE4B8; --primaria-300: #FFD899;
+  --primaria-400: #FFCD80; --primaria-500: #FFC266; --primaria-600: #F0A436; --primaria-700: #B87510; --primaria-800: #93600F;
+  --primaria-900: #603F0B; --primaria-950: #3A2606; --primaria-rgb: 255, 194, 102;
+}
+[data-cor-setor="ciano"] {  /* Recebimento — ciano */
+  --primaria-0: #F7FEFD; --primaria-50: #EEFDFB; --primaria-100: #DAFAF6; --primaria-200: #BDF5EE; --primaria-300: #9BEFE4;
+  --primaria-400: #7DE9DB; --primaria-500: #5FE3D2; --primaria-600: #2FC6B4; --primaria-700: #14998A; --primaria-800: #0F7268;
+  --primaria-900: #0A4B44; --primaria-950: #062D29; --primaria-rgb: 95, 227, 210;
+}
+[data-cor-setor="falha"] {  /* TI — laranja */
+  --primaria-0: #FFF9F5; --primaria-50: #FFF2EA; --primaria-100: #FFE4D6; --primaria-200: #FFCFB8; --primaria-300: #FFB999;
+  --primaria-400: #FFA680; --primaria-500: #FF9466; --primaria-600: #F0703D; --primaria-700: #CC5220; --primaria-800: #993D18;
+  --primaria-900: #662810; --primaria-950: #3D1809; --primaria-rgb: 255, 148, 102;
+}
+/* a troca de cor é suave */
+html.trocando-cor, html.trocando-cor * { transition: background-color 700ms ease, border-color 700ms ease, color 700ms ease, box-shadow 700ms ease, fill 700ms ease !important; }

@@ -141,7 +141,13 @@
 
 /* sucesso: o formulário sai e o palco se ilumina */
 .tela-login.saindo .login-lado { animation: login-sair-lado 520ms cubic-bezier(.32, 0, .67, 0) forwards; }
-.tela-login.saindo .login-palco { animation: login-sair-palco 700ms cubic-bezier(.32, 0, .67, 0) 120ms forwards; }
+.tela-login.saindo .login-palco-texto { transition: opacity 400ms ease; opacity: 0; }
+.tela-login.saindo .login-palco { animation: login-palco-crescer 1600ms cubic-bezier(.65, 0, .35, 1) forwards; }
+.tela-login.saindo .login-palco::after { transition: opacity 600ms; opacity: 0; }
+/* clarão na cor do setor ao entrar: cobre a troca da tela de login para o app */
+.clarao-setor { position: fixed; inset: 0; z-index: 900; pointer-events: none; background: radial-gradient(circle at 30% 44%, rgba(var(--clarao-rgb), .95), rgba(var(--clarao-rgb), .55) 45%, rgba(var(--clarao-rgb), 0) 90%); animation: clarao-setor 1300ms cubic-bezier(.16, 1, .3, 1) forwards; }
+@keyframes clarao-setor { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes login-palco-crescer { 0% { transform: none; } 60% { transform: scale(1.015); } 100% { transform: scale(1.03); filter: brightness(1.15); } }
 
 @keyframes login-palco { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes login-subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

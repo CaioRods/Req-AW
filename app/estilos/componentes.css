@@ -22,6 +22,7 @@ button, input { font: inherit; color: inherit; }
 
 .icone { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .icone-sm { width: 14px; height: 14px; }
+.icone-xs { width: 11px; height: 11px; }
 .icone-lg { width: 22px; height: 22px; }
 
 /* ---------- Moldura do app ---------- */

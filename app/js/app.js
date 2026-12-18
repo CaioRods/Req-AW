@@ -33,7 +33,7 @@
     raiz.classList.add(nativo ? 'nativo' : 'navegador');
     var comAbertura = R.Abertura.deveExibir();
     if (comAbertura) document.body.classList.add('com-abertura');
-    var abertura = comAbertura ? R.Abertura.exibir() : Promise.resolve();
+    var abertura = comAbertura ? R.Abertura.exibir({obterCor: function () { var u = eu(); return u ? R.luzDoSetor(setorDe(u.setorId).cor)[0] : null; }}) : Promise.resolve();
 
     D.iniciar().then(function () {
       lembrarEtapas();
@@ -87,6 +87,7 @@
   function render() {
     if (ui.segurarRender) return;
     var u = eu();
+    aplicarCorSetor(u);
     if (!u) {
       if (!document.querySelector('.tela-login')) montarLogin();
       if (nativo && nativo.informarPendentes) nativo.informarPendentes(0);
@@ -155,8 +156,15 @@
       '</nav>' +
       '<div class="menu-espaco"></div>' +
       '<div class="cartao-usuario">' +
-        '<button class="quem" data-acao="ir" data-tela="perfil" title="Seu perfil">' + R.avatar(u, 'sm', true) +
-          '<span class="info"><span class="nome" style="display:block">' + esc(u.nome) + '</span><span class="sub" style="display:block">' + esc(setorDe(u.setorId).nome) + '</span></span></button>' +
+        '<button class="quem" data-acao="ir" data-tela="perfil" title="Seu perfil">' + R.avatar(u, 'sm', true) + '</button>' +
+        '<div class="info-usuario"><span class="nome">' + esc(u.nome) + '</span>' +
+          '<button class="trocar-status ' + esc(u.status || 'disponivel') + '" data-acao="menu-status" title="Mudar status"><i></i>' +
+            esc((D.STATUS_PERFIL[u.status] || D.STATUS_PERFIL.disponivel).nome) + ic('seta-baixo', 'icone-xs') + '</button>' +
+          (ui.menuStatus ? '<div class="menu-status">' + Object.keys(D.STATUS_PERFIL).map(function (st) {
+            return '<button data-acao="status-perfil" data-valor="' + st + '" class="' + st + (u.status === st ? ' ativo' : '') + '"><i></i>' + D.STATUS_PERFIL[st].nome +
+              '<small>' + {disponivel: 'Recebe avisos normalmente', ocupado: 'Avisos chegam sem som', ausente: 'Fora da mesa · volta sozinho ao mexer'}[st] + '</small></button>';
+          }).join('') + '</div>' : '') +
+        '</div>' +
         '<button class="botao-mini" data-acao="tema" data-valor="' + (tema === 'escuro' ? 'claro' : 'escuro') + '" title="' + (tema === 'escuro' ? 'Tema claro' : 'Tema escuro') + '">' + ic(tema === 'escuro' ? 'sol' : 'lua', 'icone-sm') + '</button>' +
         '<button class="botao-mini" data-acao="sair" title="Trocar de usuário">' + ic('sair', 'icone-sm') + '</button>' +
       '</div>' +
@@ -206,6 +214,16 @@
     var tema = raiz.getAttribute('data-tema');
     return '<button class="botao-mini" data-acao="tema" data-valor="' + (tema === 'escuro' ? 'claro' : 'escuro') + '" title="' + (tema === 'escuro' ? 'Tema claro' : 'Tema escuro') + '">' + ic(tema === 'escuro' ? 'sol' : 'lua', 'icone-sm') + '</button>';
   }
+  var cenaLogin = null;
+  // a cor principal do sistema segue o setor da conta (Fiscal = limão)
+  function aplicarCorSetor(u, suave) {
+    var cor = u ? (setorDe(u.setorId).cor || '') : '';
+    var alvo = cor && cor !== 'primaria' && cor !== 'terciaria' ? cor : null;
+    if (raiz.getAttribute('data-cor-setor') === alvo) return;
+    if (suave) { raiz.classList.add('trocando-cor'); setTimeout(function () { raiz.classList.remove('trocando-cor'); }, 900); }
+    if (alvo) raiz.setAttribute('data-cor-setor', alvo); else raiz.removeAttribute('data-cor-setor');
+  }
+
   function montarLogin() {
     var setores = D.setores();
     document.getElementById('app').innerHTML =
@@ -227,7 +245,7 @@
           '<div class="login-rodape">ReqAW · solicitações entre setores</div>' +
         '</section>' +
       '</div>';
-    R.CenaLogin.iniciar(document.getElementById('cena-login'), setores);
+    cenaLogin = R.CenaLogin.iniciar(document.getElementById('cena-login'), setores);
   }
 
   function formularioLogin() {
@@ -275,9 +293,22 @@
     ui.segurarRender = true;
     var etapa = tipo === 'cadastro' ? D.cadastrar(dados.email, dados.senha, {nome: dados.nome, setorId: dados.setorId}) : Promise.resolve();
     etapa.then(function () { return D.entrarComEmail(dados.email, dados.senha); }).then(function () {
+      // a estrela do setor da conta vai para o centro e acende o sistema na cor dela
+      var quem = eu(), cor = quem ? setorDe(quem.setorId).cor : 'primaria';
       var tela = document.querySelector('.tela-login');
       if (tela) tela.classList.add('saindo');
+      if (cenaLogin) cenaLogin.focar(cor);
+      if (R.Sons && R.Sons.abertura) R.Sons.abertura(0.9);
       setTimeout(function () {
+        var clarao = document.createElement('div');
+        clarao.className = 'clarao-setor';
+        clarao.style.setProperty('--clarao-rgb', R.luzDoSetor(cor)[0]);
+        document.body.appendChild(clarao);
+        setTimeout(function () { clarao.remove(); }, 1300);
+      }, 1500);
+      setTimeout(function () {
+        if (cenaLogin) { cenaLogin.parar(); cenaLogin = null; }
+        aplicarCorSetor(eu(), true);
         ui.segurarRender = false; ui.erroLogin = ''; ui.modoLogin = 'entrar'; ui.tela = 'inicio';
         render();
         document.body.classList.add('app-entrando');
@@ -286,7 +317,7 @@
         if (quem) R.toast('Bem-vindo, ' + R.primeiroNome(quem.nome) + '!', 'Você entrou como ' + setorDe(quem.setorId).nome + '.', {avatar: R.avatar(quem, 'sm')});
         lembrarEtapas();
         agendarDemonstracao();
-      }, 640);
+      }, 1650);
     }).catch(function (erro) { falhar(traduzirErro(erro)); });
   }
 
@@ -783,7 +814,7 @@
       prioridade: s.prioridade, prioridadeNome: destacada ? D.PRIORIDADES[s.prioridade].nome : '', urgente: destacada && s.prioridade === 'urgente',
       autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
       autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
-      som: p.som, tema: raiz.getAttribute('data-tema'), feixe: p.feixe
+      som: p.som && !ocupado(), tema: raiz.getAttribute('data-tema'), feixe: p.feixe
     };
     var focado = document.hasFocus() && document.visibilityState === 'visible';
     if (nativo && !focado) {
@@ -791,7 +822,7 @@
       return;
     }
     // a luz só existe aqui: no aviso da solicitação que chegou
-    R.Aviso.mostrar(dados, {som: p.som, aoAbrir: abrirSolicitacao});
+    R.Aviso.mostrar(dados, {som: p.som && !ocupado(), aoAbrir: abrirSolicitacao});
   }
 
   // ---------- aviso de mensagem: bolha com "blop" ----------
@@ -801,11 +832,11 @@
       conversaId: c.id, texto: m.texto, canal: c.tipo === 'setor' ? setorDe(c.setorId).nome : '',
       autorNome: autor ? autor.nome : 'Alguém', autorFoto: autor && autor.foto && autor.foto.length < 300000 ? autor.foto : '',
       autorIniciais: R.iniciais(autor && autor.nome), setorNome: setor.nome, setorCor: setor.cor,
-      som: p.som, tema: raiz.getAttribute('data-tema')
+      som: p.som && !ocupado(), tema: raiz.getAttribute('data-tema')
     };
     var focado = document.hasFocus() && document.visibilityState === 'visible';
     if (nativo && !focado) { if (p.avisoPC && nativo.notificarChat) nativo.notificarChat(dados); return; }
-    R.Aviso.mensagem(dados, {som: p.som, aoAbrir: function (id) { ui.tela = 'chat'; ui.conversaId = id; R.fecharModal(true); render(); }});
+    R.Aviso.mensagem(dados, {som: p.som && !ocupado(), aoAbrir: function (id) { ui.tela = 'chat'; ui.conversaId = id; R.fecharModal(true); render(); }});
   }
 
   // guarda a etapa já vista de cada solicitação para avisar quando mudar
@@ -893,6 +924,10 @@
   // ---------- cliques ----------
   function aoClicar(e) {
     var alvo = e.target.closest('[data-acao]');
+    if (ui.menuStatus && !e.target.closest('.menu-status, .trocar-status')) { ui.menuStatus = false; render(); }
+    // foto: escuta direto no campo, porque o redesenho ao voltar do seletor de arquivos
+    // tiraria o campo da página antes do "change" chegar ao documento
+    if (alvo && alvo.tagName === 'INPUT' && alvo.getAttribute('data-acao') === 'foto') { alvo.onchange = trocarFoto; return; }
     if (!alvo || alvo.tagName === 'INPUT') return;
     var acao = alvo.getAttribute('data-acao'), valor = alvo.getAttribute('data-valor'), id = alvo.getAttribute('data-id');
     var u = eu();
@@ -965,7 +1000,12 @@
         alvo.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('ativo', b === alvo); });
         alvo.closest('.campo').querySelector('input[name=prioridade]').value = valor;
         break;
-      case 'status-perfil': D.salvarPerfil({id: u.id, status: valor}); break;
+      case 'menu-status': ui.menuStatus = !ui.menuStatus; render(); break;
+      case 'status-perfil':
+        ui.menuStatus = false; statusAutomatico = false;
+        D.salvarPerfil({id: u.id, status: valor});
+        R.toast('Status: ' + D.STATUS_PERFIL[valor].nome, valor === 'ocupado' ? 'Os avisos continuam chegando, mas sem som.' : valor === 'ausente' ? 'Os outros setores veem que você saiu.' : 'Você recebe os avisos normalmente.', {icone: 'check'});
+        break;
       case 'remover-foto': D.salvarPerfil({id: u.id, foto: ''}); break;
       case 'testar-aviso': simularChegada(); break;
       case 'rever-abertura':
@@ -1038,7 +1078,40 @@
   // ==========================================================================
   // EVENTOS
   // ==========================================================================
+  // "Ocupado": os avisos chegam, mas sem som
+  function ocupado() { var u = eu(); return !!(u && u.status === "ocupado"); }
+
+  // troca a foto do perfil (reduz para 320 px e salva)
+  function trocarFoto(e) {
+    var campo = e.target, u = eu(), arquivo = campo.files && campo.files[0];
+    campo.onchange = null;
+    if (!arquivo || !u) return;
+    R.prepararFoto(arquivo).then(function (dataUrl) { return D.salvarFoto(u.id, dataUrl); })
+      .then(function () { R.toast('Foto atualizada', 'Ficou ótima!', {avatar: R.avatar(eu(), 'sm')}); })
+      .catch(function (erro) { R.toast('Não deu certo', erro.message, {icone: 'alerta'}); });
+  }
+
+  // ausente automático: 10 min sem mexer → "Ausente"; ao voltar → "Disponível"
+  // (só volta sozinho se foi o sistema que mudou; status escolhido à mão é respeitado)
+  var statusAutomatico = false, ultimoMovimento = Date.now();
+  function vigiarPresenca() {
+    ['mousemove', 'keydown', 'mousedown', 'wheel'].forEach(function (tipo) {
+      document.addEventListener(tipo, function () {
+        ultimoMovimento = Date.now();
+        var u = eu();
+        if (statusAutomatico && u && u.status === 'ausente') { statusAutomatico = false; D.salvarPerfil({id: u.id, status: 'disponivel'}); }
+      }, {passive: true});
+    });
+    setInterval(function () {
+      var u = eu();
+      if (u && u.status === 'disponivel' && Date.now() - ultimoMovimento > 10 * 60 * 1000) {
+        statusAutomatico = true; D.salvarPerfil({id: u.id, status: 'ausente'});
+      }
+    }, 30 * 1000);
+  }
+
   function ligarEventos() {
+    vigiarPresenca();
     document.addEventListener('click', aoClicar);
     document.addEventListener('submit', aoEnviar);
     document.addEventListener('input', function (e) {
@@ -1050,11 +1123,6 @@
     document.addEventListener('change', function (e) {
       var el = e.target, u = eu();
       if (el.hasAttribute('data-preferencia')) { var p = {}; p[el.getAttribute('data-preferencia')] = el.checked; D.salvarPreferencias(p); }
-      if (el.getAttribute('data-acao') === 'foto' && el.files[0]) {
-        R.prepararFoto(el.files[0]).then(function (dataUrl) { return D.salvarFoto(u.id, dataUrl); })
-          .then(function () { R.toast('Foto atualizada', 'Ficou ótima!', {avatar: R.avatar(eu(), 'sm')}); })
-          .catch(function (erro) { R.toast('Não deu certo', erro.message, {icone: 'alerta'}); });
-      }
     });
     document.addEventListener('keydown', function (e) {
       // Enter envia; Shift+Enter quebra linha
@@ -1094,7 +1162,7 @@
       var olhando = (ui.tela === 'recebidas' || ui.tela === 'enviadas') && ui.solicId === s.id && document.hasFocus();
       if (envolvido && !olhando) {
         var autor = D.usuario(m.autorId);
-        if (D.preferencias().som) R.Sons.mensagem();
+        if (D.preferencias().som && !ocupado()) R.Sons.mensagem();
         R.toast('Resposta em ' + R.numero(s.numero), (autor ? R.primeiroNome(autor.nome) + ': ' : '') + m.texto,
           {avatar: R.avatar(autor, 'sm'), aoClicar: function () { abrirSolicitacao(s.id); }});
       }
