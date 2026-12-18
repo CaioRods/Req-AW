@@ -1,16 +1,17 @@
 /* ReqAW — telas e comportamento do app.
-   Telas: entrar, início, solicitações, chat, setores e perfil.
+   Telas: entrar, início, recebidas, enviadas, conversas, setores e perfil.
    Toda a tela é redesenhada a partir do estado (ReqAW.Dados); foco, texto digitado
-   e posição de rolagem são preservados entre um desenho e outro. */
+   e posição de rolagem são preservados entre um desenho e outro.
+   A luz (feixe) NÃO aparece nas telas: ela é reservada para a chegada de uma
+   solicitação (aviso.js / notificacao.css). */
 (function () {
   var R = window.ReqAW, D = R.Dados, esc = R.esc, ic = R.icone;
   var nativo = window.reqawNativo || null;
   var raiz = document.documentElement;
 
   var ui = {
-    tela: 'inicio',
-    filtro: 'recebidas',      // recebidas | enviadas | todas
-    status: 'todas',          // filtro de status na lista
+    tela: 'inicio',           // inicio | recebidas | enviadas | chat | setores | perfil
+    status: 'abertas',        // abertas | resolvidas | todas (lista de solicitações)
     busca: '',
     solicId: null,
     conversaId: null,
@@ -19,28 +20,30 @@
     modoLogin: 'entrar',      // entrar | cadastrar (Supabase)
     erroLogin: ''
   };
+  var PESO_PRIORIDADE = {urgente: 0, alta: 1, normal: 2, baixa: 3};
 
   function eu() { return D.usuarioAtual(); }
+  function setorDe(id) { return D.setor(id) || {id: '', nome: '—', cor: 'info', descricao: ''}; }
 
   // ==========================================================================
   // INÍCIO DO APP
   // ==========================================================================
   function iniciar() {
     R.Temas.aplicar(D.preferencias());
-    if (nativo) raiz.classList.add('nativo');
+    raiz.classList.add(nativo ? 'nativo' : 'navegador');
     var comAbertura = R.Abertura.deveExibir();
     if (comAbertura) document.body.classList.add('com-abertura');
     var abertura = comAbertura ? R.Abertura.exibir() : Promise.resolve();
 
     D.iniciar().then(function () {
-      montarCasca();
+      if (nativo) montarSemaforo();
       ligarEventos();
       render();
       abertura.then(function () {
         document.body.classList.remove('com-abertura');
         if (comAbertura) {
           document.body.classList.add('app-entrando');
-          setTimeout(function () { document.body.classList.remove('app-entrando'); }, 1200);
+          setTimeout(function () { document.body.classList.remove('app-entrando'); }, 1400);
         }
         agendarDemonstracao();
       });
@@ -49,29 +52,22 @@
       abertura.then(function () {
         document.body.classList.remove('com-abertura');
         document.getElementById('app').innerHTML =
-          '<div class="vazio" style="height:100vh"><div class="luz-vazio"></div><h4>Não foi possível iniciar o ReqAW</h4><p>' + esc(erro.message || erro) + '</p></div>';
+          '<div class="vazio" style="height:100vh"><div class="icone-vazio">' + ic('alerta') + '</div><h4>Não foi possível iniciar o ReqAW</h4><p>' + esc(erro.message || erro) + '</p></div>';
       });
     });
   }
 
-  function montarCasca() {
-    document.getElementById('app').innerHTML =
-      '<div class="moldura">' +
-        '<aside class="lateral">' +
-          '<div class="lateral-topo">' +
-            (nativo ?
-              '<div class="semaforo" id="semaforo">' +
-                '<button class="fechar" data-janela="fechar" title="Fechar (o ReqAW continua na bandeja)"><svg viewBox="0 0 12 12"><path d="M3.6 3.6l4.8 4.8M8.4 3.6L3.6 8.4"/></svg></button>' +
-                '<button class="minimizar" data-janela="minimizar" title="Minimizar"><svg viewBox="0 0 12 12"><path d="M3 6h6"/></svg></button>' +
-                '<button class="expandir" data-janela="maximizar" title="Expandir"><svg viewBox="0 0 12 12"><path class="abrir" d="M3.2 8.8V5.3l3.5 3.5zM8.8 3.2v3.5L5.3 3.2z"/><path class="restaurar" d="M5.8 6.2H2.6l3.2 3.2zM6.2 5.8V2.6l3.2 3.2z"/></svg></button>' +
-              '</div>' : '') +
-            '<div class="logo">' + ic('logo', 'icone-lg') + '</div>' +
-          '</div>' +
-          '<div class="lateral-nav" id="lateral-nav"></div>' +
-        '</aside>' +
-        '<main class="conteudo" id="conteudo"></main>' +
-      '</div>';
-    if (nativo) ligarSemaforo();
+  // o semáforo fica fixo no canto, fora do que é redesenhado
+  function montarSemaforo() {
+    var el = document.createElement('div');
+    el.className = 'semaforo semaforo-janela';
+    el.id = 'semaforo';
+    el.innerHTML =
+      '<button class="fechar" data-janela="fechar" title="Fechar (o ReqAW continua na bandeja)"><svg viewBox="0 0 12 12"><path d="M3.6 3.6l4.8 4.8M8.4 3.6L3.6 8.4"/></svg></button>' +
+      '<button class="minimizar" data-janela="minimizar" title="Minimizar"><svg viewBox="0 0 12 12"><path d="M3 6h6"/></svg></button>' +
+      '<button class="expandir" data-janela="maximizar" title="Expandir"><svg viewBox="0 0 12 12"><path class="abrir" d="M3.2 8.8V5.3l3.5 3.5zM8.8 3.2v3.5L5.3 3.2z"/><path class="restaurar" d="M5.8 6.2H2.6l3.2 3.2zM6.2 5.8V2.6l3.2 3.2z"/></svg></button>';
+    document.body.appendChild(el);
+    ligarSemaforo();
   }
 
   // ==========================================================================
@@ -94,12 +90,12 @@
       rolagens[el.getAttribute('data-rolagem')] = {topo: el.scrollTop, noFim: el.scrollHeight - el.scrollTop - el.clientHeight < 40};
     });
 
-    renderLateral(u);
-    var conteudo = document.getElementById('conteudo');
-    if (!u) conteudo.innerHTML = telaEntrar();
+    var app = document.getElementById('app');
+    if (!u) app.innerHTML = telaEntrar();
     else {
-      var telas = {inicio: telaInicio, solicitacoes: telaSolicitacoes, chat: telaChat, setores: telaSetores, perfil: telaPerfil};
-      conteudo.innerHTML = (telas[ui.tela] || telaInicio)(u);
+      var telas = {inicio: telaInicio, recebidas: telaSolicitacoes, enviadas: telaSolicitacoes, chat: telaChat, setores: telaSetores, perfil: telaPerfil};
+      app.innerHTML = '<div class="app">' + menuLateral(u) +
+        '<main class="principal" id="conteudo">' + (telas[ui.tela] || telaInicio)(u) + '</main></div>';
     }
 
     // restaura rolagens (conversas grudam no fim)
@@ -116,95 +112,79 @@
 
     // marca como lido o que está na tela
     if (u) setTimeout(function () {
-      if (ui.tela === 'solicitacoes' && ui.solicId) D.marcarLida(ui.solicId, u);
+      if ((ui.tela === 'recebidas' || ui.tela === 'enviadas') && ui.solicId) D.marcarLida(ui.solicId, u);
       if (ui.tela === 'chat' && ui.conversaId && document.hasFocus()) D.marcarConversaLida(ui.conversaId, u);
     }, 0);
     if (nativo && nativo.informarPendentes) nativo.informarPendentes(u ? D.pendentesParaMim(u) : 0);
   }
 
-  function renderLateral(u) {
-    var nav = document.getElementById('lateral-nav');
-    if (!u) { nav.innerHTML = ''; return; }
-    var pendentes = D.pendentesParaMim(u), naoLidas = D.mensagensNaoLidas(u);
-    function item(tela, icone, titulo, contador) {
-      return '<button class="' + (ui.tela === tela ? 'ativo' : '') + '" data-acao="ir" data-tela="' + tela + '" title="' + titulo + '">' + ic(icone) +
-        (contador ? '<span class="contador">' + (contador > 99 ? '99+' : contador) + '</span>' : '') + '</button>';
+  // ---------- menu lateral: nomes claros, contadores e ação principal ----------
+  function menuLateral(u) {
+    var recebidas = D.solicitacoes(u, 'recebidas'), enviadas = D.solicitacoes(u, 'enviadas');
+    var abertasRec = recebidas.filter(function (s) { return s.status !== 'resolvida'; }).length;
+    var novasRec = recebidas.filter(function (s) { return s.status === 'aberta'; }).length;
+    var abertasEnv = enviadas.filter(function (s) { return s.status !== 'resolvida'; }).length;
+    var naoLidas = D.mensagensNaoLidas(u);
+    var tema = raiz.getAttribute('data-tema');
+    function item(tela, icone, rotulo, contador, destaque) {
+      return '<button class="item-menu' + (ui.tela === tela ? ' ativo' : '') + '" data-acao="ir" data-tela="' + tela + '" title="' + rotulo + '">' +
+        ic(icone) + '<span class="rotulo-menu">' + rotulo + '</span>' +
+        (contador ? '<span class="contador' + (destaque ? ' destaque' : '') + '">' + (contador > 99 ? '99+' : contador) + '</span>' : '') + '</button>';
     }
-    nav.innerHTML =
-      '<nav class="pilula-nav" aria-label="Navegação">' +
+    return '<aside class="menu-lateral">' +
+      '<div class="menu-topo"></div>' +
+      '<div class="marca-app"><span class="logo-app" id="logo-app">' + ic('logo') + '</span><span class="nome">Req<em>AW</em></span></div>' +
+      '<button class="botao primario largo" data-acao="nova-solicitacao" title="Nova solicitação (Ctrl+N)">' + ic('mais') + '<span class="rotulo-menu">Nova solicitação</span></button>' +
+      '<nav class="menu" aria-label="Navegação">' +
         item('inicio', 'inicio', 'Início') +
-        item('solicitacoes', 'caixa', 'Solicitações', pendentes) +
-        item('chat', 'chat', 'Conversas', naoLidas) +
+        '<div class="menu-titulo">Solicitações</div>' +
+        item('recebidas', 'caixa', 'Recebidas', abertasRec, novasRec > 0) +
+        item('enviadas', 'enviar', 'Enviadas', abertasEnv) +
+        '<div class="menu-titulo">Equipe</div>' +
+        item('chat', 'chat', 'Conversas', naoLidas, naoLidas > 0) +
         item('setores', 'setores', 'Setores') +
       '</nav>' +
-      '<div class="espaco"></div>' +
-      '<nav class="pilula-nav" aria-label="Ações">' +
-        '<button data-acao="nova-solicitacao" title="Nova solicitação">' + ic('mais') + '</button>' +
-        '<button data-acao="sair" title="Trocar de usuário">' + ic('sair') + '</button>' +
-      '</nav>' +
-      '<button class="botao-avatar" data-acao="ir" data-tela="perfil" title="Seu perfil">' + R.avatar(u, '', true) + '</button>';
+      '<div class="menu-espaco"></div>' +
+      '<div class="cartao-usuario">' +
+        '<button class="quem" data-acao="ir" data-tela="perfil" title="Seu perfil">' + R.avatar(u, 'sm', true) +
+          '<span class="info"><span class="nome" style="display:block">' + esc(u.nome) + '</span><span class="sub" style="display:block">' + esc(setorDe(u.setorId).nome) + '</span></span></button>' +
+        '<button class="botao-mini" data-acao="tema" data-valor="' + (tema === 'escuro' ? 'claro' : 'escuro') + '" title="' + (tema === 'escuro' ? 'Tema claro' : 'Tema escuro') + '">' + ic(tema === 'escuro' ? 'sol' : 'lua', 'icone-sm') + '</button>' +
+        '<button class="botao-mini" data-acao="sair" title="Trocar de usuário">' + ic('sair', 'icone-sm') + '</button>' +
+      '</div>' +
+    '</aside>';
   }
 
   // ---------- partes comuns ----------
-  function barraTopo(titulo, u) {
-    var tema = raiz.getAttribute('data-tema');
-    var pendentes = u ? D.pendentesParaMim(u) : 0;
-    return '<div class="barra-topo">' +
-      '<h1 class="titulo">' + titulo + '</h1><span class="espaco"></span>' +
-      '<div class="segmentado" role="group" aria-label="Tema">' +
-        '<button data-acao="tema" data-valor="claro" class="' + (tema === 'claro' ? 'ativo' : '') + '" title="Tema claro">' + ic('sol', 'icone-sm') + '</button>' +
-        '<button data-acao="tema" data-valor="escuro" class="' + (tema === 'escuro' ? 'ativo' : '') + '" title="Tema escuro">' + ic('lua', 'icone-sm') + '</button>' +
-      '</div>' +
-      (u ? '<button class="botao" data-acao="ir" data-tela="solicitacoes" data-filtro="recebidas" title="Solicitações para o seu setor">' + ic('sino') +
-        (pendentes ? '<span class="contador">' + pendentes + '</span>' : '') + '</button>' + R.chipSetor(u.setorId) +
-        '<button class="botao-avatar" data-acao="ir" data-tela="perfil" title="Seu perfil">' + R.avatar(u, 'sm') + '</button>' : '') +
-    '</div>';
+  function cabecalho(titulo, subtitulo, acoes) {
+    return '<header class="cabecalho"><div class="titulos"><h1>' + titulo + '</h1>' + (subtitulo ? '<p>' + subtitulo + '</p>' : '') + '</div>' + (acoes || '') + '</header>';
   }
-  // abre a área de luz: feixe + topo + cabeçalho; a tela fecha com fimPalco()
-  function palco(titulo, u, cabecalho, posicaoLuz) {
-    return '<div class="area-luz" id="area-luz"' + (posicaoLuz ? ' style="--feixe-x:' + posicaoLuz + '"' : '') + '>' +
-      '<header class="palco"><div class="feixe" aria-hidden="true"><span class="respingo"></span></div>' +
-      barraTopo(titulo, u) + cabecalho + '</header>';
-  }
-  function fimPalco() { return '</div>'; }
-
   function saudacaoDoDia() {
     var h = new Date().getHours();
     return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   }
-  function vazio(titulo, texto) {
-    return '<div class="vazio"><div class="luz-vazio"></div><h4>' + titulo + '</h4><p>' + (texto || '') + '</p></div>';
+  function vazio(titulo, texto, icone, ok) {
+    return '<div class="vazio"><div class="icone-vazio' + (ok ? ' ok' : '') + '">' + ic(icone || 'caixa') + '</div><h4>' + titulo + '</h4><p>' + (texto || '') + '</p></div>';
   }
-  function sparkline(valores, cor) {
-    var max = Math.max.apply(null, valores.concat([1])), passo = 76 / (valores.length - 1);
-    var pontos = valores.map(function (v, i) { return [2 + i * passo, 28 - (v / max) * 24]; });
-    var d = 'M' + pontos[0][0] + ' ' + pontos[0][1];
-    for (var i = 1; i < pontos.length; i++) {
-      var meio = (pontos[i - 1][0] + pontos[i][0]) / 2;
-      d += ' C' + meio + ' ' + pontos[i - 1][1] + ' ' + meio + ' ' + pontos[i][1] + ' ' + pontos[i][0] + ' ' + pontos[i][1];
-    }
-    return '<svg width="80" height="32" viewBox="0 0 80 32"><path d="' + d + '" fill="none" stroke="' + cor + '" stroke-width="2" stroke-linecap="round"/></svg>';
-  }
-  function contarPorDia(lista, dias) {
-    var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
-    var valores = [];
-    for (var i = dias - 1; i >= 0; i--) {
-      var inicio = hoje.getTime() - i * 86400000, fim = inicio + 86400000;
-      valores.push(lista.filter(function (s) { return s.criadaEm >= inicio && s.criadaEm < fim; }).length);
-    }
-    return valores;
+  function ordenar(lista) {
+    return lista.slice().sort(function (a, b) {
+      var ra = a.status === 'resolvida' ? 1 : 0, rb = b.status === 'resolvida' ? 1 : 0;
+      if (ra !== rb) return ra - rb;
+      var pa = PESO_PRIORIDADE[a.prioridade], pb = PESO_PRIORIDADE[b.prioridade];
+      if (!ra && pa !== pb) return pa - pb;
+      return b.atualizadaEm - a.atualizadaEm;
+    });
   }
 
   function itemSolic(s, u, ativo) {
     var recebida = s.setorDestino === u.setorId;
-    var outro = D.setor(recebida ? s.setorOrigem : s.setorDestino) || {nome: '?', cor: 'info'};
+    var outro = setorDe(recebida ? s.setorOrigem : s.setorDestino);
     var autor = D.usuario(s.autorId);
     var naoLida = D.naoLida(s, u);
     return '<button class="item-solic cor-' + outro.cor + (ativo ? ' ativo' : '') + (naoLida ? ' nao-lida' : '') + '" data-acao="abrir-solic" data-id="' + s.id + '">' +
       '<div class="linha1"><span class="numero">' + R.numero(s.numero) + '</span><span>' + (recebida ? 'de ' : 'para ') + esc(outro.nome) + '</span>' +
         '<span class="espaco"></span><span>' + R.quando(s.atualizadaEm) + '</span></div>' +
       '<div class="titulo-solic">' + esc(s.titulo) + '</div>' +
-      '<div class="linha3">' + R.chipStatus(s.status) + R.chipPrioridade(s.prioridade) + '<span class="espaco"></span>' + R.avatar(autor, 'xs') + '</div>' +
+      '<div class="linha3">' + R.chipStatus(s.status) + R.chipPrioridade(s.prioridade) + '<span class="espaco" style="flex:1"></span>' + R.avatar(autor, 'xs') + '</div>' +
     '</button>';
   }
 
@@ -212,27 +192,31 @@
   // TELA: ENTRAR
   // ==========================================================================
   function telaEntrar() {
-    var cabecalho = '<div class="saudacao-linha"><div class="saudacao"><h2>Quem está <em>entrando?</em></h2>' +
-      '<p>' + (D.modo() === 'local' ? 'Escolha seu perfil. Com o servidor ligado, aqui fica o login com e-mail e senha.' : 'Entre com seu e-mail da empresa.') + '</p></div>' +
-      (D.modo() === 'local' ? '<button class="botao primario" data-acao="criar-perfil">' + ic('mais') + 'Criar perfil</button>' : '') + '</div>';
+    var tema = raiz.getAttribute('data-tema'), local = D.modo() === 'local';
     var corpo;
-    if (D.modo() === 'local') {
-      corpo = '<div class="painel-rolagem"><div class="grade-entrar">' + D.setores().map(function (s) {
+    if (local) {
+      corpo = '<div class="grade-entrar">' + D.setores().map(function (s) {
         var membros = D.membros(s.id);
-        return '<article class="cartao grupo-setor cor-' + s.cor + '">' +
+        return '<article class="cartao cor-' + s.cor + '">' +
           '<div class="cartao-topo">' + R.chipSetor(s.id) + '<span class="espaco"></span><span class="rotulo">' + membros.length + ' pessoa' + (membros.length === 1 ? '' : 's') + '</span></div>' +
           (membros.length ? membros.map(function (m) {
             return '<button class="perfil-entrar" data-acao="entrar" data-id="' + m.id + '">' + R.avatar(m, 'md', true) +
               '<div class="info"><div class="nome">' + esc(m.nome) + '</div><div class="sub">' + esc(m.cargo || s.nome) + '</div></div>' +
               '<span class="seta">' + ic('seta-dir') + '</span></button>';
-          }).join('') : '<p class="sub" style="color:var(--texto-fraco);margin:8px 0">Ninguém ainda.</p>') +
+          }).join('') : '<p style="color:var(--texto-fraco);margin:8px 0;font-size:13px">Ninguém ainda.</p>') +
         '</article>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>';
     } else {
-      corpo = '<div class="painel-rolagem"><div class="login-caixa">' + formularioLogin() + '</div></div>';
+      corpo = '<div class="login-caixa">' + formularioLogin() + '</div>';
     }
-    return palco('<span class="marca">Req<em>AW</em></span>', null, cabecalho, '50%') +
-      '<section class="painel-iluminado">' + corpo + '</section>' + fimPalco();
+    return '<div class="tela-entrar' + (raiz.classList.contains('navegador') ? ' app' : '') + '" style="display:block">' +
+      '<div class="entrar-topo"><div class="marca-app" style="padding:0' + (nativo ? ';margin-left:76px' : '') + '"><span class="logo-app" id="logo-app">' + ic('logo') + '</span><span class="nome">Req<em>AW</em></span></div>' +
+        '<button class="botao-mini" data-acao="tema" data-valor="' + (tema === 'escuro' ? 'claro' : 'escuro') + '" title="Trocar tema">' + ic(tema === 'escuro' ? 'sol' : 'lua', 'icone-sm') + '</button></div>' +
+      '<div class="entrar-conteudo">' +
+        '<h1>Quem está <em>entrando?</em></h1>' +
+        '<p>' + (local ? 'Escolha seu perfil para começar. ' + '<button class="link" data-acao="criar-perfil" style="font-size:inherit;color:var(--primaria-forte)">Não está na lista? Criar perfil</button>' : 'Entre com seu e-mail da empresa.') + '</p>' +
+        corpo +
+      '</div></div>';
   }
 
   function formularioLogin() {
@@ -252,205 +236,196 @@
   }
 
   // ==========================================================================
-  // TELA: INÍCIO
+  // TELA: INÍCIO — só o que precisa de atenção, sem gráficos
   // ==========================================================================
   function telaInicio(u) {
-    var setor = D.setor(u.setorId) || {nome: '', cor: 'info'};
-    var recebidas = D.solicitacoes(u, 'recebidas'), enviadas = D.solicitacoes(u, 'enviadas'), todas = D.solicitacoes(u, 'todas');
-    var abertasRecebidas = recebidas.filter(function (s) { return s.status !== 'resolvida'; });
+    var setor = setorDe(u.setorId);
+    var recebidas = D.solicitacoes(u, 'recebidas'), enviadas = D.solicitacoes(u, 'enviadas');
+    var abertasRec = ordenar(recebidas.filter(function (s) { return s.status !== 'resolvida'; }));
     var novas = recebidas.filter(function (s) { return s.status === 'aberta'; }).length;
-    var pendentesEnviadas = enviadas.filter(function (s) { return s.status !== 'resolvida'; });
-    var trintaDias = Date.now() - 30 * 86400000;
-    var doMes = todas.filter(function (s) { return s.criadaEm > trintaDias || s.atualizadaEm > trintaDias; });
-    var resolvidas = doMes.filter(function (s) { return s.status === 'resolvida'; });
-    var taxa = doMes.length ? Math.round(resolvidas.length / doMes.length * 100) : 0;
-    var urgentes = abertasRecebidas.filter(function (s) { return s.prioridade === 'urgente'; }).length;
+    var comigo = recebidas.filter(function (s) { return s.responsavelId === u.id && s.status !== 'resolvida'; }).length;
+    var esperando = enviadas.filter(function (s) { return s.status !== 'resolvida'; }).length;
 
-    var cabecalho = '<div class="saudacao-linha"><div class="saudacao">' +
-        '<h2>' + saudacaoDoDia() + ', <em>' + esc(R.primeiroNome(u.nome)) + '!</em></h2>' +
-        '<p>Hoje? <b>' + R.dataLonga(Date.now()) + '</b> · ' + esc(setor.nome) + '</p></div>' +
-      '<label class="busca"><input id="busca-inicio" type="search" placeholder="Buscar solicitação, nota…" data-acao="buscar-inicio">' + ic('busca') + '</label>' +
-      '<button class="botao primario" data-acao="nova-solicitacao">' + ic('mais') + 'Nova solicitação</button></div>';
+    function resumo(icone, numero, legenda, tela, destaque) {
+      return '<button class="resumo' + (destaque ? ' destaque' : '') + '" data-acao="ir" data-tela="' + tela + '">' +
+        '<span class="icone-redondo">' + ic(icone) + '</span>' +
+        '<span><span class="numero-grande" style="display:block">' + numero + '</span><span class="legenda-resumo" style="display:block">' + legenda + '</span></span>' +
+        '<span class="seta">' + ic('seta-dir') + '</span></button>';
+    }
 
-    // contagem por setor de destino (solicitações abertas)
-    var porSetor = D.setores().map(function (s) {
-      return {setor: s, total: D.todasSolicitacoes().filter(function (x) { return x.setorDestino === s.id && x.status !== 'resolvida'; }).length};
-    });
-    var maior = Math.max.apply(null, porSetor.map(function (p) { return p.total; }).concat([1]));
+    var atencao = abertasRec.slice(0, 7).map(function (s) {
+      var origem = setorDe(s.setorOrigem), autor = D.usuario(s.autorId);
+      return '<button class="linha-atencao" data-acao="abrir-solic" data-id="' + s.id + '">' +
+        '<span class="marcador-prioridade ' + s.prioridade + '"></span>' +
+        '<span class="info"><span class="titulo-linha" style="display:block">' + esc(s.titulo) + '</span>' +
+          '<span class="sub"><span class="numero">' + R.numero(s.numero) + '</span>' + R.chipSetor(origem.id) + '<span>' + esc(autor ? R.primeiroNome(autor.nome) : '') + ' · ' + R.quando(s.criadaEm) + '</span></span></span>' +
+        R.chipStatus(s.status) + (s.prioridade === 'urgente' || s.prioridade === 'alta' ? R.chipPrioridade(s.prioridade) : '') +
+      '</button>';
+    }).join('');
 
-    var equipe = D.membros(u.setorId);
-    var conversas = D.conversas(u).filter(function (c) { return c.mensagens.length; }).slice(0, 3);
-
-    return palco('Início', u, cabecalho) +
-      '<section class="painel-iluminado"><div class="painel-rolagem" data-rolagem="inicio"><div class="grade">' +
-
-        // KPIs
-        '<article class="cartao">' +
-          '<div class="cartao-topo"><span class="rotulo">Para o seu setor</span></div>' +
-          '<div class="kpi-linha"><div class="valor-grande">' + abertasRecebidas.length + '</div>' + sparkline(contarPorDia(recebidas, 7), 'var(--serie-1)') + '</div>' +
-          '<div class="kpi-rodape">' + (novas ? '<span class="chip info">' + novas + ' nova' + (novas > 1 ? 's' : '') + '</span>' : '<span class="chip sucesso">Em dia</span>') +
-            '<button class="botao" style="height:30px" data-acao="ir" data-tela="solicitacoes" data-filtro="recebidas">Ver fila ' + ic('seta-dir', 'icone-sm') + '</button></div>' +
-        '</article>' +
-
-        '<article class="cartao">' +
-          '<div class="cartao-topo"><span class="rotulo">Enviadas pendentes</span></div>' +
-          '<div class="kpi-linha"><div class="valor-grande">' + pendentesEnviadas.length + '</div>' + sparkline(contarPorDia(enviadas, 7), 'var(--serie-2)') + '</div>' +
-          '<div class="kpi-rodape"><span>aguardando outros setores</span>' +
-            '<button class="botao" style="height:30px" data-acao="ir" data-tela="solicitacoes" data-filtro="enviadas">Ver ' + ic('seta-dir', 'icone-sm') + '</button></div>' +
-        '</article>' +
-
-        '<article class="cartao">' +
-          '<div class="cartao-topo"><span class="rotulo">Urgentes na fila</span></div>' +
-          '<div class="kpi-linha"><div class="valor-grande">' + urgentes + '</div>' + sparkline(contarPorDia(abertasRecebidas.filter(function (s) { return s.prioridade === 'urgente' || s.prioridade === 'alta'; }), 7), 'var(--erro)') + '</div>' +
-          '<div class="kpi-rodape">' + (urgentes ? '<span class="variacao desce">atenção ' + ic('alerta', 'icone-sm') + '</span>' : '<span class="variacao sobe">tudo calmo ' + ic('check', 'icone-sm') + '</span>') + '<span>prioridade máxima</span></div>' +
-        '</article>' +
-
-        // coluna lateral: equipe + conversas
-        '<aside class="cartao col-lado">' +
-          '<div class="cartao-topo"><span class="rotulo">Sua equipe</span><span class="espaco"></span>' + R.chipSetor(u.setorId) + '</div>' +
-          '<div class="lista">' + equipe.map(function (m) {
-            return '<button class="pessoa" data-acao="ver-pessoa" data-id="' + m.id + '">' + R.avatar(m, 'sm', true) +
-              '<div class="info"><div class="nome">' + esc(m.nome) + (m.id === u.id ? ' <span style="color:var(--texto-fraco)">(você)</span>' : '') + '</div>' +
-              '<div class="sub">' + esc((D.STATUS_PERFIL[m.status] || {}).nome || '') + (m.ramal ? ' · ramal ' + esc(m.ramal) : '') + '</div></div></button>';
-          }).join('') + '</div>' +
-          '<div class="cartao-topo" style="margin-top:24px"><span class="rotulo">Conversas recentes</span><span class="espaco"></span>' +
-            '<button class="mais-opcoes" data-acao="ir" data-tela="chat" title="Abrir conversas">' + ic('seta-dir', 'icone-sm') + '</button></div>' +
-          (conversas.length ? conversas.map(function (c) { return itemConversa(c, u, false); }).join('') : '<p style="color:var(--texto-fraco)">Nenhuma conversa ainda.</p>') +
-          '<div class="bloco-chamada" style="margin-top:20px">' +
-            '<span class="icone-redondo" style="background:rgba(255,255,255,.08);color:var(--primaria)">' + ic('chat') + '</span>' +
-            '<h4 style="margin-top:14px">Canal do ' + esc(setor.nome) + '</h4>' +
-            '<p>Avisos rápidos para todo o setor, sem abrir solicitação.</p>' +
-            '<button class="botao claro-sobre-escuro" data-acao="abrir-conversa" data-id="setor-' + u.setorId + '">Abrir canal</button>' +
+    return cabecalho(saudacaoDoDia() + ', <em>' + esc(R.primeiroNome(u.nome)) + '</em>', R.dataLonga(Date.now()) + ' · ' + esc(setor.nome),
+        '<label class="busca"><input id="busca-inicio" type="search" placeholder="Buscar solicitação ou nota…" data-acao="buscar-inicio">' + ic('busca') + '</label>') +
+      '<div class="corpo" data-rolagem="inicio">' +
+        '<div class="resumos">' +
+          resumo('caixa', novas, novas === 1 ? 'nova para o ' + esc(setor.nome) : 'novas para o ' + esc(setor.nome), 'recebidas', novas > 0) +
+          resumo('mao', comigo, 'com você agora', 'recebidas') +
+          resumo('enviar', esperando, 'enviadas aguardando outros setores', 'enviadas') +
+        '</div>' +
+        '<div class="colunas-inicio">' +
+          '<article class="cartao">' +
+            '<div class="cartao-titulo-linha"><h3 class="cartao-titulo">Precisa da sua atenção</h3><span class="espaco"></span>' +
+              (abertasRec.length ? '<button class="link" data-acao="ir" data-tela="recebidas">Ver todas (' + abertasRec.length + ')</button>' : '') + '</div>' +
+            (atencao || vazio('Tudo em dia', 'Nenhuma solicitação aberta para o ' + esc(setor.nome) + '. Quando chegar uma, a luz avisa.', 'check', true)) +
+          '</article>' +
+          '<div style="display:flex;flex-direction:column;gap:14px">' +
+            '<article class="cartao"><div class="cartao-titulo-linha"><h3 class="cartao-titulo">Últimas atividades</h3></div>' + atividades(u) + '</article>' +
+            '<article class="cartao" style="display:flex;align-items:center;gap:12px">' +
+              '<span class="icone-canal cor-' + setor.cor + '">' + esc(setor.nome.slice(0, 2)) + '</span>' +
+              '<div style="flex:1;min-width:0"><b style="font-weight:500">Canal do ' + esc(setor.nome) + '</b><div style="font-size:12px;color:var(--texto-fraco)">Recados rápidos para o seu setor</div></div>' +
+              '<button class="botao" data-acao="abrir-conversa" data-id="setor-' + u.setorId + '">Abrir</button>' +
+            '</article>' +
           '</div>' +
-        '</aside>' +
+        '</div>' +
+      '</div>';
+  }
 
-        // fila do setor
-        '<article class="cartao col-2">' +
-          '<div class="cartao-topo"><h3 class="cartao-titulo">Fila do ' + esc(setor.nome) + '</h3><span class="espaco"></span>' +
-            '<span class="rotulo">' + abertasRecebidas.length + ' em aberto</span></div>' +
-          (abertasRecebidas.length ? abertasRecebidas.slice(0, 5).map(function (s) { return itemSolic(s, u, false); }).join('')
-            : vazio('Nenhuma solicitação na fila', 'Quando outro setor pedir algo para o ' + esc(setor.nome) + ', a luz avisa aqui.')) +
-        '</article>' +
-
-        // taxa de resolução
-        '<article class="cartao">' +
-          '<div class="cartao-topo"><span class="rotulo">Resolvidas · 30 dias</span></div>' +
-          '<div class="medidor"><svg viewBox="0 0 200 200"><defs><linearGradient id="grad-medidor" x1="0" y1="1" x2="1" y2="0">' +
-            '<stop offset="0" stop-color="var(--terciaria-400)"/><stop offset=".6" stop-color="var(--primaria-500)"/><stop offset="1" stop-color="var(--info-300)"/></linearGradient></defs>' +
-            '<circle cx="100" cy="100" r="80" fill="none" stroke="var(--superficie-3)" stroke-width="14" stroke-linecap="round" stroke-dasharray="377 503" transform="rotate(135 100 100)"/>' +
-            '<circle cx="100" cy="100" r="80" fill="none" stroke="url(#grad-medidor)" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + Math.max(1, 377 * taxa / 100).toFixed(0) + ' 503" transform="rotate(135 100 100)"/></svg>' +
-            '<div class="valor"><div class="valor-grande">' + taxa + '%</div><div style="color:var(--texto-suave);font-size:12px;margin-top:6px">' + resolvidas.length + ' de ' + doMes.length + '</div></div></div>' +
-        '</article>' +
-
-        // por setor
-        '<article class="cartao">' +
-          '<div class="cartao-topo"><span class="rotulo">Em aberto por setor</span></div>' +
-          '<div class="barras">' + porSetor.map(function (p) {
-            return '<div class="barra' + (p.setor.id === u.setorId ? ' ativa' : '') + '" title="' + esc(p.setor.nome) + ': ' + p.total + '"><i style="height:' + Math.max(8, p.total / maior * 100) + '%"></i><span>' + esc(p.setor.nome.slice(0, 4)) + '</span></div>';
-          }).join('') + '</div>' +
-        '</article>' +
-
-        // últimas enviadas
-        '<article class="cartao">' +
-          '<div class="cartao-topo"><h3 class="cartao-titulo">Suas enviadas</h3></div>' +
-          (enviadas.length ? enviadas.slice(0, 3).map(function (s) { return itemSolic(s, u, false); }).join('') : vazio('Nada enviado', 'Peça algo a outro setor pelo botão Nova solicitação.')) +
-        '</article>' +
-
-        // chamada
-        '<article class="bloco-chamada">' +
-          '<span class="icone-redondo" style="background:rgba(255,255,255,.08);color:var(--primaria)">' + ic('luz') + '</span>' +
-          '<h4 style="margin-top:14px">Precisa de outro setor?</h4>' +
-          '<p>Cadastro, Compras, Financeiro… a solicitação chega na hora, com aviso no PC.</p>' +
-          '<button class="botao claro-sobre-escuro" data-acao="nova-solicitacao">Nova solicitação</button>' +
-        '</article>' +
-
-      '</div></div></section>' + fimPalco();
+  function atividades(u) {
+    var itens = [];
+    D.solicitacoes(u, 'todas').forEach(function (s) {
+      var autor = D.usuario(s.autorId);
+      if (s.autorId !== u.id) itens.push({em: s.criadaEm, quem: autor, s: s, texto: '<b>' + esc(autor ? R.primeiroNome(autor.nome) : 'Alguém') + '</b> pediu ao ' + esc(setorDe(s.setorDestino).nome) + ': ' + esc(s.titulo)});
+      s.mensagens.forEach(function (m) {
+        if (m.autorId === u.id) return;
+        var quem = D.usuario(m.autorId);
+        itens.push({em: m.em, quem: quem, s: s, texto: m.tipo === 'evento'
+          ? esc(m.texto) + ' <span style="color:var(--texto-fraco)">' + R.numero(s.numero) + '</span>'
+          : '<b>' + esc(quem ? R.primeiroNome(quem.nome) : '') + '</b> respondeu em ' + R.numero(s.numero) + ': “' + esc(m.texto.length > 70 ? m.texto.slice(0, 70) + '…' : m.texto) + '”'});
+      });
+    });
+    itens.sort(function (a, b) { return b.em - a.em; });
+    if (!itens.length) return '<p style="color:var(--texto-fraco);font-size:13px;margin:0">Nada por enquanto.</p>';
+    return itens.slice(0, 6).map(function (a) {
+      return '<button class="atividade" data-acao="abrir-solic" data-id="' + a.s.id + '" style="border:0;background:transparent;width:100%;text-align:left;cursor:pointer;color:inherit;padding-left:0;padding-right:0">' +
+        R.avatar(a.quem, 'xs') + '<div style="min-width:0"><div class="texto">' + a.texto + '</div><div class="quando">' + R.quando(a.em) + '</div></div></button>';
+    }).join('');
   }
 
   // ==========================================================================
-  // TELA: SOLICITAÇÕES
+  // TELAS: RECEBIDAS / ENVIADAS
   // ==========================================================================
   function filtrarLista(u) {
     var termo = ui.busca.trim().toLowerCase();
-    return D.solicitacoes(u, ui.filtro).filter(function (s) {
-      if (ui.status !== 'todas' && s.status !== ui.status) return false;
+    return ordenar(D.solicitacoes(u, ui.tela).filter(function (s) {
+      if (ui.status === 'abertas' && s.status === 'resolvida') return false;
+      if (ui.status === 'resolvidas' && s.status !== 'resolvida') return false;
       if (!termo) return true;
       return [s.titulo, s.descricao, s.tipo, R.numero(s.numero), String(s.numero), s.nota.numero, s.nota.fornecedor]
         .join(' ').toLowerCase().indexOf(termo) >= 0;
-    });
+    }));
   }
 
   function telaSolicitacoes(u) {
-    var recebidas = D.solicitacoes(u, 'recebidas'), enviadas = D.solicitacoes(u, 'enviadas');
+    var recebidas = ui.tela === 'recebidas', setor = setorDe(u.setorId);
+    var todas = D.solicitacoes(u, ui.tela);
+    var abertas = todas.filter(function (x) { return x.status !== 'resolvida'; }).length;
     var lista = filtrarLista(u);
     var s = ui.solicId ? D.solicitacao(ui.solicId) : null;
-
-    var cabecalho = '<div class="cabecalho-tela"><div class="saudacao"><h2>Solicitações</h2>' +
-        '<p><b>' + recebidas.filter(function (x) { return x.status !== 'resolvida'; }).length + '</b> abertas para o seu setor · <b>' +
-        enviadas.filter(function (x) { return x.status !== 'resolvida'; }).length + '</b> enviadas aguardando</p></div>' +
-      '<label class="busca"><input id="busca-solic" type="search" placeholder="Buscar por título, nota, fornecedor…" value="' + esc(ui.busca) + '" data-acao="buscar">' + ic('busca') + '</label>' +
-      '<button class="botao primario" data-acao="nova-solicitacao">' + ic('mais') + 'Nova solicitação</button></div>';
+    if (s && !(recebidas ? s.setorDestino === u.setorId : s.setorOrigem === u.setorId)) s = null;
 
     function aba(valor, rotulo, total) {
-      return '<button data-acao="filtro" data-valor="' + valor + '" class="' + (ui.filtro === valor ? 'ativo' : '') + '" style="flex:1">' + rotulo +
-        (total != null ? ' <span style="opacity:.6">' + total + '</span>' : '') + '</button>';
-    }
-    function chipFiltro(valor, rotulo) {
-      return '<button class="chip' + (ui.status === valor ? ' ativo' : '') + '" data-acao="filtro-status" data-valor="' + valor + '">' + rotulo + '</button>';
+      return '<button data-acao="filtro-status" data-valor="' + valor + '" class="' + (ui.status === valor ? 'ativo' : '') + '">' + rotulo +
+        (total != null ? '<span class="qtd">' + total + '</span>' : '') + '</button>';
     }
 
-    return palco('Solicitações', u, cabecalho) +
-      '<section class="painel-iluminado"><div class="duas-colunas">' +
+    return cabecalho(recebidas ? 'Recebidas' : 'Enviadas',
+        recebidas ? 'O que outros setores pediram para o ' + esc(setor.nome) + '.' : 'O que o ' + esc(setor.nome) + ' pediu para outros setores.',
+        '<label class="busca"><input id="busca-solic" type="search" placeholder="Buscar por título, nota, fornecedor…" value="' + esc(ui.busca) + '" data-acao="buscar">' + ic('busca') + '</label>') +
+      '<div class="corpo dividido">' +
         '<div class="cartao coluna">' +
-          '<div class="segmentado" style="display:flex">' + aba('recebidas', 'Recebidas', recebidas.length) + aba('enviadas', 'Enviadas', enviadas.length) + aba('todas', 'Todas') + '</div>' +
-          '<div class="filtros">' + chipFiltro('todas', 'Todas') + chipFiltro('aberta', 'Novas') + chipFiltro('andamento', 'Em andamento') +
-            chipFiltro('aguardando', 'Aguardando') + chipFiltro('resolvida', 'Resolvidas') + '</div>' +
-          '<div class="coluna-rolagem" data-rolagem="lista-solic">' +
+          '<div class="abas">' + aba('abertas', 'Abertas', abertas) + aba('resolvidas', 'Resolvidas', todas.length - abertas) + aba('todas', 'Todas') + '</div>' +
+          '<div class="coluna-rolagem" data-rolagem="lista-' + ui.tela + '">' +
             (lista.length ? lista.map(function (x) { return itemSolic(x, u, x.id === ui.solicId); }).join('')
-              : vazio('Nada por aqui', ui.busca ? 'Nenhuma solicitação encontrada para "' + esc(ui.busca) + '".' : 'Nenhuma solicitação neste filtro.')) +
+              : ui.busca ? vazio('Nada encontrado', 'Nenhuma solicitação com "' + esc(ui.busca) + '".', 'busca')
+              : recebidas ? vazio(ui.status === 'abertas' ? 'Tudo em dia' : 'Nada por aqui', ui.status === 'abertas' ? 'Nenhum pedido aberto para o ' + esc(setor.nome) + '.' : '', 'check', ui.status === 'abertas')
+              : vazio('Nada por aqui', 'Para pedir algo a outro setor, use <b>Nova solicitação</b>.', 'enviar')) +
           '</div>' +
         '</div>' +
-        '<div class="cartao coluna">' + (s ? detalheSolic(s, u) : vazio('Escolha uma solicitação', 'Os detalhes, o histórico e a conversa com o outro setor aparecem aqui.')) + '</div>' +
-      '</div></section>' + fimPalco();
+        '<div class="cartao detalhe">' + (s ? detalheSolic(s, u)
+          : vazio('Escolha uma solicitação', 'Clique em um item da lista para ver os detalhes, em que etapa está e conversar com o outro setor.', 'caixa')) + '</div>' +
+      '</div>';
+  }
+
+  // etapas: Nova → Em andamento → Resolvida ("aguardando" é uma pausa da etapa 2)
+  function etapas(s) {
+    var indice = {aberta: 0, andamento: 1, aguardando: 1, resolvida: 2}[s.status];
+    function etapa(i, rotulo) {
+      var classe = i < indice || s.status === 'resolvida' ? 'feita' : i === indice ? 'atual' + (s.status === 'aguardando' ? ' espera' : '') : '';
+      return '<div class="etapa ' + classe + '"><i>' + (classe === 'feita' ? '✓' : '') + '</i>' + rotulo +
+        (i === 1 && s.status === 'aguardando' ? ' <span class="nota-etapa">· aguardando retorno</span>' : '') + '</div>';
+    }
+    return '<div class="etapas">' + etapa(0, 'Nova') + '<span class="ligacao' + (indice >= 1 ? ' feita' : '') + '"></span>' +
+      etapa(1, 'Em andamento') + '<span class="ligacao' + (indice >= 2 ? ' feita' : '') + '"></span>' + etapa(2, 'Resolvida') + '</div>';
+  }
+
+  // o próximo passo, explicado em palavras, com o botão certo
+  function proximoPasso(s, u) {
+    var souDestino = s.setorDestino === u.setorId;
+    var origem = setorDe(s.setorOrigem), destino = setorDe(s.setorDestino);
+    var resp = D.usuario(s.responsavelId), nomeResp = resp ? (resp.id === u.id ? 'Você' : R.primeiroNome(resp.nome)) : '';
+    var titulo, texto, botoes = '';
+    function botao(acao, valor, rotulo, icone, primario) {
+      return '<button class="botao' + (primario ? ' primario' : '') + '" data-acao="' + acao + '" data-id="' + s.id + '"' + (valor ? ' data-valor="' + valor + '"' : '') + '>' + ic(icone, 'icone-sm') + rotulo + '</button>';
+    }
+    if (souDestino) {
+      if (s.status === 'aberta') {
+        titulo = 'Ninguém pegou ainda'; texto = 'Assuma para o ' + esc(origem.nome) + ' saber que você está cuidando.';
+        botoes = botao('assumir', '', 'Assumir', 'mao', true);
+      } else if (s.status === 'andamento') {
+        titulo = nomeResp + (nomeResp === 'Você' ? ' está cuidando' : ' está cuidando disso'); texto = 'Precisa de algo do ' + esc(origem.nome) + '? Peça abaixo. Terminou? Marque como resolvida.';
+        botoes = botao('mudar-status', 'aguardando', 'Pedir informação', 'chat') + botao('mudar-status', 'resolvida', 'Marcar como resolvida', 'check', true);
+      } else if (s.status === 'aguardando') {
+        titulo = 'Esperando o ' + esc(origem.nome); texto = 'Quando responderem, a solicitação volta para "Em andamento" sozinha.';
+        botoes = botao('mudar-status', 'andamento', 'Retomar', 'trocar') + botao('mudar-status', 'resolvida', 'Marcar como resolvida', 'check', true);
+      } else {
+        titulo = 'Resolvida' + (resp ? ' por ' + esc(resp.nome) : ''); texto = 'Se precisar mexer de novo, reabra.';
+        botoes = botao('mudar-status', 'aberta', 'Reabrir', 'trocar');
+      }
+    } else {
+      if (s.status === 'aberta') { titulo = 'Enviada ao ' + esc(destino.nome); texto = 'Aguardando alguém do ' + esc(destino.nome) + ' assumir. Você recebe um aviso quando andar.'; }
+      else if (s.status === 'andamento') { titulo = esc(nomeResp || destino.nome) + ' está cuidando'; texto = 'Você será avisado quando for resolvida.'; }
+      else if (s.status === 'aguardando') { titulo = 'O ' + esc(destino.nome) + ' precisa de você'; texto = 'Responda na conversa abaixo para a solicitação andar.'; }
+      else { titulo = 'Resolvida'; texto = 'O problema voltou? Reabra e o ' + esc(destino.nome) + ' é avisado.'; botoes = botao('mudar-status', 'aberta', 'Reabrir', 'trocar'); }
+    }
+    return '<div class="proximo-passo"><div class="texto"><b>' + titulo + '</b>' + texto + '</div>' + botoes + '</div>';
   }
 
   function detalheSolic(s, u) {
     var autor = D.usuario(s.autorId), responsavel = D.usuario(s.responsavelId);
-    var souDestino = s.setorDestino === u.setorId, souOrigem = s.setorOrigem === u.setorId;
-    var acoes = '';
-    if (souDestino) {
-      if (!s.responsavelId && s.status !== 'resolvida') acoes += '<button class="botao primario" data-acao="assumir" data-id="' + s.id + '">' + ic('mao') + 'Assumir</button>';
-      acoes += '<span class="espaco"></span><div class="segmentado" role="group" aria-label="Status">' +
-        ['aberta', 'andamento', 'aguardando', 'resolvida'].map(function (st) {
-          return '<button data-acao="mudar-status" data-id="' + s.id + '" data-valor="' + st + '" class="' + (s.status === st ? 'ativo' : '') + '">' + D.STATUS[st].nome + '</button>';
-        }).join('') + '</div>';
-    } else if (souOrigem && s.status === 'resolvida') {
-      acoes += '<span class="espaco"></span><button class="botao" data-acao="mudar-status" data-id="' + s.id + '" data-valor="aberta">' + ic('trocar') + 'Reabrir</button>';
-    }
-    return '<div style="flex:none;max-height:52%;overflow:auto;margin:0 -8px;padding:0 8px" data-rolagem="detalhe-' + s.id + '">' +
-        '<div class="detalhe-cabecalho"><span class="numero">' + R.numero(s.numero) + '</span>' + R.chipStatus(s.status) + R.chipPrioridade(s.prioridade) +
-          '<span class="espaco" style="flex:1"></span>' + (s.tipo ? '<span class="chip">' + esc(s.tipo) + '</span>' : '') + '</div>' +
+    var souDestino = s.setorDestino === u.setorId;
+    var outro = setorDe(souDestino ? s.setorOrigem : s.setorDestino);
+    return '<div class="detalhe-rolagem" data-rolagem="detalhe-' + s.id + '">' +
+        '<div class="detalhe-meta"><span class="numero">' + R.numero(s.numero) + '</span>' + (s.tipo ? '<span>· ' + esc(s.tipo) + '</span>' : '') +
+          '<span style="flex:1"></span>' + R.chipPrioridade(s.prioridade) + '</div>' +
         '<h2 class="detalhe-titulo selecionavel">' + esc(s.titulo) + '</h2>' +
         '<div class="rota">' + R.avatar(autor, 'xs') + '<b style="color:var(--texto);font-weight:500">' + esc(autor ? autor.nome : '—') + '</b>' +
           R.chipSetor(s.setorOrigem) + ic('seta-dir', 'icone-sm') + R.chipSetor(s.setorDestino) + '<span>· ' + R.quando(s.criadaEm) + '</span></div>' +
+        etapas(s) + proximoPasso(s, u) +
+        (s.descricao ? '<p class="descricao-solic">' + esc(s.descricao) + '</p>' : '') +
         '<div class="ficha">' +
           '<div><span>Responsável</span><b>' + (responsavel ? esc(responsavel.nome) : 'Ninguém ainda') + '</b></div>' +
           '<div><span>Nota</span><b>' + esc(s.nota.numero || '—') + '</b></div>' +
           '<div><span>Fornecedor</span><b title="' + esc(s.nota.fornecedor) + '">' + esc(s.nota.fornecedor || '—') + '</b></div>' +
           '<div><span>Aberta em</span><b>' + new Date(s.criadaEm).toLocaleDateString('pt-BR') + ' ' + R.hora(s.criadaEm) + '</b></div>' +
         '</div>' +
-        (s.descricao ? '<p class="descricao-solic">' + esc(s.descricao) + '</p>' : '') +
-        (acoes ? '<div class="acoes-solic">' + acoes + '</div>' : '') +
+        '<div class="secao-titulo">Conversa com o ' + esc(outro.nome) + '</div>' +
+        '<div class="mensagens">' + mensagensHTML(s.mensagens, u, true, null) + '</div>' +
       '</div>' +
-      '<div class="conversa" style="margin-top:12px;border-top:1px solid var(--borda);padding-top:4px">' +
-        '<div class="mensagens" data-rolagem="msgs-' + s.id + '" data-grudar-fim>' + mensagensHTML(s.mensagens, u, false, null) + '</div>' +
-        compositor('solic:' + s.id, (souDestino || souOrigem) ? 'Responder para ' + (D.setor(souDestino ? s.setorOrigem : s.setorDestino) || {}).nome + '…' : null) +
-      '</div>';
+      '<div class="rodape-compositor">' + compositor('solic:' + s.id, 'Escreva para o ' + outro.nome + '…') + '</div>';
   }
 
   // ---------- mensagens (solicitação e chat) ----------
   function mensagensHTML(lista, u, mostrarAutor, digitandoId) {
-    if (!lista.length && !digitandoId) return '<div class="vazio" style="padding:24px"><p>Nenhuma mensagem ainda. Escreva a primeira.</p></div>';
+    if (!lista.length && !digitandoId) return '<p style="color:var(--texto-fraco);font-size:13px;margin:4px 0 0">Nenhuma mensagem ainda.</p>';
     var html = '', diaAnterior = null, anterior = null;
     lista.forEach(function (m) {
       var dia = new Date(m.em).toDateString();
@@ -458,10 +433,9 @@
       if (m.tipo === 'evento') { html += '<div class="evento-sistema">' + esc(m.texto) + ' · ' + R.hora(m.em) + '</div>'; anterior = null; return; }
       var autor = D.usuario(m.autorId), minha = m.autorId === u.id;
       var seguida = anterior && anterior.autorId === m.autorId && m.em - anterior.em < 5 * 60000;
-      var setor = autor && D.setor(autor.setorId);
       html += '<div class="mensagem' + (minha ? ' minha' : '') + (seguida ? ' seguida' : '') + '">' +
         (minha ? '' : R.avatar(autor, 'xs')) +
-        '<div class="bolha' + (setor ? ' cor-' + setor.cor : '') + '">' +
+        '<div class="bolha">' +
           (!minha && !seguida && mostrarAutor ? '<div class="autor">' + esc(autor ? autor.nome : '—') + '</div>' : '') +
           '<span class="mensagem-texto">' + esc(m.texto) + '</span><span class="hora">' + R.hora(m.em) + '</span>' +
         '</div></div>';
@@ -473,23 +447,23 @@
     return html;
   }
   function compositor(alvo, dica) {
-    if (!dica) return '';
     var id = 'compositor-' + alvo.replace(/[^a-z0-9-]/gi, '-');
     return '<form class="compositor" data-form="enviar" data-alvo="' + alvo + '">' +
       '<textarea id="' + id + '" rows="1" data-auto data-rascunho="' + alvo + '" placeholder="' + esc(dica) + '">' + esc(ui.rascunhos[alvo] || '') + '</textarea>' +
-      '<button class="botao icone-so primario" type="submit" title="Enviar (Enter)">' + ic('enviar') + '</button></form>';
+      '<button class="botao icone-so primario" type="submit" title="Enviar (Enter)">' + ic('enviar') + '</button></form>' +
+      '<div class="dica-compositor">Enter envia · Shift+Enter pula linha</div>';
   }
 
   // ==========================================================================
-  // TELA: CHAT
+  // TELA: CONVERSAS
   // ==========================================================================
   function nomeConversa(c, u) {
-    if (c.tipo === 'setor') { var s = D.setor(c.setorId); return s ? s.nome : 'Canal'; }
+    if (c.tipo === 'setor') return setorDe(c.setorId).nome;
     var outro = D.usuario(c.participantes.filter(function (id) { return id !== u.id; })[0]);
     return outro ? outro.nome : 'Conversa';
   }
   function iconeConversa(c, u) {
-    if (c.tipo === 'setor') { var s = D.setor(c.setorId) || {cor: 'info', nome: '#'}; return '<span class="icone-canal cor-' + s.cor + '">' + esc(s.nome.slice(0, 2)) + '</span>'; }
+    if (c.tipo === 'setor') { var s = setorDe(c.setorId); return '<span class="icone-canal cor-' + s.cor + '">' + esc(s.nome.slice(0, 2)) + '</span>'; }
     return R.avatar(D.usuario(c.participantes.filter(function (id) { return id !== u.id; })[0]), '', true);
   }
   function itemConversa(c, u, ativo) {
@@ -501,7 +475,7 @@
     }
     return '<button class="item-conversa' + (ativo ? ' ativo' : '') + (naoLidas ? ' nao-lida' : '') + '" data-acao="abrir-conversa" data-id="' + c.id + '">' +
       iconeConversa(c, u) +
-      '<div class="info"><div class="nome">' + (c.tipo === 'setor' ? '<span style="color:var(--texto-fraco)">#</span>' : '') + esc(nomeConversa(c, u)) + '</div>' +
+      '<div class="info"><div class="nome">' + esc(nomeConversa(c, u)) + '</div>' +
         '<div class="previa">' + esc(previa || 'Sem mensagens') + '</div></div>' +
       '<div class="lado">' + (ultima ? R.quando(ultima.em) : '') + (naoLidas ? '<span class="contador">' + naoLidas + '</span>' : '') + '</div>' +
     '</button>';
@@ -514,64 +488,58 @@
     var canais = conversas.filter(function (x) { return x.tipo === 'setor'; });
     var diretas = conversas.filter(function (x) { return x.tipo === 'direta'; });
 
-    var cabecalho = '<div class="cabecalho-tela"><div class="saudacao"><h2>Conversas</h2><p>Canais por setor e mensagens diretas.</p></div>' +
-      '<button class="botao primario" data-acao="nova-conversa">' + ic('mais') + 'Nova conversa</button></div>';
-
-    var cabecaConversa = '';
+    var cabeca = '';
     if (c) {
       if (c.tipo === 'setor') {
-        var s = D.setor(c.setorId), membros = D.membros(c.setorId);
-        cabecaConversa = iconeConversa(c, u) + '<div style="flex:1;min-width:0"><div class="cartao-titulo"># ' + esc(s.nome) + '</div>' +
-          '<div style="font-size:12px;color:var(--texto-fraco)">Canal do setor · ' + membros.length + ' pessoas</div></div>' +
+        var s = setorDe(c.setorId), membros = D.membros(c.setorId);
+        cabeca = iconeConversa(c, u) + '<div class="info"><div class="nome">Canal do ' + esc(s.nome) + '</div><div class="sub">' + membros.length + ' pessoa' + (membros.length === 1 ? '' : 's') + ' · todos do setor veem</div></div>' +
           '<div class="pilha-avatares">' + membros.slice(0, 4).map(function (m) { return R.avatar(m, 'sm'); }).join('') + '</div>';
       } else {
         var outro = D.usuario(c.participantes.filter(function (id) { return id !== u.id; })[0]);
-        cabecaConversa = R.avatar(outro, '', true) + '<div style="flex:1;min-width:0"><div class="cartao-titulo">' + esc(outro ? outro.nome : '') + '</div>' +
-          '<div style="font-size:12px;color:var(--texto-fraco)">' + esc(outro ? (outro.cargo || '') + ' · ' + ((D.STATUS_PERFIL[outro.status] || {}).nome || '') : '') + '</div></div>' +
-          (outro ? '<button class="botao" data-acao="ver-pessoa" data-id="' + outro.id + '">' + ic('usuario', 'icone-sm') + 'Perfil</button>' : '');
+        cabeca = R.avatar(outro, '', true) + '<div class="info"><div class="nome">' + esc(outro ? outro.nome : '') + '</div>' +
+          '<div class="sub">' + esc(outro ? (outro.cargo || '') + ' · ' + setorDe(outro.setorId).nome : '') + '</div></div>' +
+          (outro ? '<button class="botao" data-acao="ver-pessoa" data-id="' + outro.id + '">' + ic('usuario', 'icone-sm') + 'Ver perfil</button>' : '');
       }
     }
 
-    return palco('Conversas', u, cabecalho, '24%') +
-      '<section class="painel-iluminado"><div class="duas-colunas">' +
+    return cabecalho('Conversas', 'Recados rápidos, sem abrir solicitação.',
+        '<button class="botao" data-acao="nova-conversa">' + ic('mais') + 'Conversar com alguém</button>') +
+      '<div class="corpo dividido">' +
         '<div class="cartao coluna"><div class="coluna-rolagem" data-rolagem="lista-conversas">' +
-          '<div class="rotulo grupo-titulo" style="margin-top:0">Setores</div>' + canais.map(function (x) { return itemConversa(x, u, x.id === ui.conversaId); }).join('') +
-          '<div class="rotulo grupo-titulo">Diretas</div>' + (diretas.length ? diretas.map(function (x) { return itemConversa(x, u, x.id === ui.conversaId); }).join('')
-            : '<p style="color:var(--texto-fraco);font-size:13px;margin:4px">Nenhuma ainda. Use "Nova conversa".</p>') +
+          '<div class="rotulo grupo-titulo" style="margin-top:0">Canais dos setores</div>' + canais.map(function (x) { return itemConversa(x, u, x.id === ui.conversaId); }).join('') +
+          '<div class="rotulo grupo-titulo">Mensagens diretas</div>' + (diretas.length ? diretas.map(function (x) { return itemConversa(x, u, x.id === ui.conversaId); }).join('')
+            : '<p style="color:var(--texto-fraco);font-size:13px;margin:4px">Nenhuma ainda.</p>') +
         '</div></div>' +
-        '<div class="cartao coluna">' + (c ?
-          '<div class="cartao-topo" style="gap:12px;padding-bottom:12px;border-bottom:1px solid var(--borda);margin-bottom:0">' + cabecaConversa + '</div>' +
-          '<div class="conversa"><div class="mensagens" data-rolagem="chat-' + c.id + '" data-grudar-fim>' + mensagensHTML(c.mensagens, u, c.tipo === 'setor', ui.digitando[c.id]) + '</div>' +
-            compositor('chat:' + c.id, 'Mensagem para ' + nomeConversa(c, u) + '…') + '</div>'
-          : vazio('Escolha uma conversa', '')) + '</div>' +
-      '</div></section>' + fimPalco();
+        '<div class="cartao detalhe">' + (c ?
+          '<div class="cabeca-conversa">' + cabeca + '</div>' +
+          '<div class="detalhe-rolagem" data-rolagem="chat-' + c.id + '" data-grudar-fim><div class="mensagens">' + mensagensHTML(c.mensagens, u, c.tipo === 'setor', ui.digitando[c.id]) + '</div></div>' +
+          '<div class="rodape-compositor">' + compositor('chat:' + c.id, 'Mensagem para ' + (c.tipo === 'setor' ? 'o canal do ' : '') + nomeConversa(c, u) + '…') + '</div>'
+          : vazio('Escolha uma conversa', '', 'chat')) + '</div>' +
+      '</div>';
   }
 
   // ==========================================================================
   // TELA: SETORES
   // ==========================================================================
   function telaSetores(u) {
-    var cabecalho = '<div class="cabecalho-tela"><div class="saudacao"><h2>Setores</h2><p>Quem cuida do quê, e com quem falar.</p></div></div>';
-    return palco('Setores', u, cabecalho) +
-      '<section class="painel-iluminado"><div class="painel-rolagem" data-rolagem="setores"><div class="grade-setores">' +
+    return cabecalho('Setores', 'Quem cuida do quê, e com quem falar.') +
+      '<div class="corpo" data-rolagem="setores"><div class="grade-setores">' +
       D.setores().map(function (s) {
         var membros = D.membros(s.id), meu = s.id === u.setorId;
-        var abertas = D.todasSolicitacoes().filter(function (x) { return x.setorDestino === s.id && x.status !== 'resolvida'; }).length;
         return '<article class="cartao cartao-setor cor-' + s.cor + '">' +
           '<div class="cabeca"><span class="icone-canal cor-' + s.cor + '">' + esc(s.nome.slice(0, 2)) + '</span><h3>' + esc(s.nome) + '</h3>' +
-            '<span class="espaco" style="flex:1"></span>' + (meu ? '<span class="chip primaria">Seu setor</span>' : '') + '</div>' +
+            '<span style="flex:1"></span>' + (meu ? '<span class="chip">Seu setor</span>' : '') + '</div>' +
           '<p>' + esc(s.descricao) + '</p>' +
-          '<div class="numeros-setor"><div><b>' + abertas + '</b><span>em aberto</span></div><div><b>' + membros.length + '</b><span>pessoas</span></div></div>' +
           '<div class="lista">' + membros.map(function (m) {
             return '<button class="pessoa" data-acao="ver-pessoa" data-id="' + m.id + '">' + R.avatar(m, 'sm', true) +
               '<div class="info"><div class="nome">' + esc(m.nome) + '</div><div class="sub">' + esc(m.cargo || '') + '</div></div></button>';
           }).join('') + '</div>' +
-          '<div class="acoes-solic">' +
+          '<div class="acoes-cartao">' +
             '<button class="botao" data-acao="abrir-conversa" data-id="setor-' + s.id + '">' + ic('chat', 'icone-sm') + 'Canal</button>' +
-            (meu ? '' : '<span class="espaco"></span><button class="botao primario" data-acao="nova-solicitacao" data-setor="' + s.id + '">' + ic('mais', 'icone-sm') + 'Solicitar</button>') +
+            (meu ? '' : '<button class="botao primario" data-acao="nova-solicitacao" data-setor="' + s.id + '">' + ic('mais', 'icone-sm') + 'Pedir ao ' + esc(s.nome) + '</button>') +
           '</div>' +
         '</article>';
-      }).join('') + '</div></div></section>' + fimPalco();
+      }).join('') + '</div></div>';
   }
 
   // ==========================================================================
@@ -602,14 +570,13 @@
 
   function telaPerfil(u) {
     var p = D.preferencias();
-    var cabecalho = '<div class="cabecalho-tela"><div class="saudacao"><h2>Seu perfil</h2><p>Como os outros setores veem você.</p></div></div>';
     function interruptor(chave, titulo, texto) {
       return '<label class="preferencia"><div class="info"><b>' + titulo + '</b><span>' + texto + '</span></div>' +
         '<span class="interruptor"><input type="checkbox" data-preferencia="' + chave + '"' + (p[chave] ? ' checked' : '') + '><i></i></span></label>';
     }
-    return palco('Perfil', u, cabecalho, '22%') +
-      '<section class="painel-iluminado"><div class="painel-rolagem" data-rolagem="perfil"><div class="grade-perfil">' +
-        '<div style="display:flex;flex-direction:column;gap:12px">' +
+    return cabecalho('Seu perfil', 'Como os outros setores veem você.') +
+      '<div class="corpo" data-rolagem="perfil"><div class="grade-perfil">' +
+        '<div style="display:flex;flex-direction:column;gap:14px">' +
           '<article class="cartao cartao-identidade">' +
             '<div class="foto-editavel">' + R.avatar(u, 'xl') +
               '<label class="trocar-foto" title="Trocar foto">' + ic('camera', 'icone-sm') + '<input type="file" accept="image/*" data-acao="foto" hidden></label></div>' +
@@ -621,16 +588,16 @@
             (u.foto ? '<div style="margin-top:14px"><button class="botao" data-acao="remover-foto">' + ic('fechar', 'icone-sm') + 'Remover foto</button></div>' : '') +
           '</article>' +
           '<article class="cartao">' +
-            '<div class="cartao-topo"><span class="rotulo">Notificações</span></div>' +
+            '<div class="cartao-topo"><span class="rotulo">Avisos</span></div>' +
             interruptor('som', 'Som', 'Toca um som quando chega solicitação ou mensagem.') +
             interruptor('avisoPC', 'Aviso na área de trabalho', 'Mostra a luz no canto da tela com o ReqAW minimizado.') +
             '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
-              '<button class="botao" data-acao="testar-aviso">' + ic('luz', 'icone-sm') + 'Testar notificação</button>' +
-              (D.modo() === 'local' ? '<button class="botao" data-acao="rever-abertura">' + ic('play', 'icone-sm') + 'Rever abertura</button>' : '') +
+              '<button class="botao" data-acao="testar-aviso">' + ic('luz', 'icone-sm') + 'Testar aviso</button>' +
+              '<button class="botao" data-acao="rever-abertura">' + ic('play', 'icone-sm') + 'Rever abertura</button>' +
             '</div>' +
           '</article>' +
         '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:12px">' +
+        '<div style="display:flex;flex-direction:column;gap:14px">' +
           '<form class="cartao" data-form="perfil">' +
             '<div class="cartao-topo"><h3 class="cartao-titulo">Informações</h3></div>' + camposPerfil(u) +
             '<div class="modal-rodape" style="margin-top:20px"><button class="botao primario" type="submit">' + ic('check', 'icone-sm') + 'Salvar perfil</button></div>' +
@@ -643,14 +610,14 @@
                 '<span class="miniatura" style="background:' + m[0] + '"><i style="background:' + m[1] + '"></i><b style="background:' + m[2] + '"></b>' +
                 (t.id === 'automatico' ? '<em style="background:' + m[1] + '"></em>' : '') + '</span>' + t.nome + '</button>';
             }).join('') + '</div>' +
-            '<div class="preferencia" style="margin-top:8px"><div class="info"><b>Cor da luz</b><span>O feixe que anuncia as solicitações.</span></div>' +
+            '<div class="preferencia" style="margin-top:8px"><div class="info"><b>Cor da luz do aviso</b><span>A luz que desce quando chega uma solicitação.</span></div>' +
               '<div class="segmentado"><button data-acao="feixe" data-valor="limao" class="' + (p.feixe !== 'ambar' ? 'ativo' : '') + '">Limão</button>' +
               '<button data-acao="feixe" data-valor="ambar" class="' + (p.feixe === 'ambar' ? 'ativo' : '') + '">Âmbar</button></div></div>' +
             (D.demonstracao() ? '<div class="preferencia"><div class="info"><b>Dados de demonstração</b><span>Apaga tudo o que foi feito e volta ao exemplo inicial.</span></div>' +
               '<button class="botao" data-acao="reiniciar-demo">' + ic('trocar', 'icone-sm') + 'Reiniciar</button></div>' : '') +
           '</article>' +
         '</div>' +
-      '</div></div></section>' + fimPalco();
+      '</div></div>';
   }
 
   // ==========================================================================
@@ -665,19 +632,20 @@
     var u = eu(); if (!u) return;
     var setores = D.setores().filter(function (s) { return s.id !== u.setorId; });
     R.abrirModal(
-      cabecalhoModal('luz', 'Nova solicitação') +
+      cabecalhoModal('enviar', 'Nova solicitação') +
       '<form data-form="nova-solicitacao"><div class="formulario">' +
-        '<div class="campo inteiro"><span>Para qual setor?</span><div class="escolha-setores">' + setores.map(function (s) {
-          return '<button type="button" class="cor-' + s.cor + (s.id === setorPadrao ? ' ativo' : '') + '" data-acao="escolher-setor" data-valor="' + s.id + '"><i class="ponto-setor"></i>' + esc(s.nome) + '</button>';
+        '<div class="campo inteiro"><span><i class="passo-numero">1</i>Para qual setor?</span><div class="escolha-setores">' + setores.map(function (s) {
+          return '<button type="button" class="cor-' + s.cor + (s.id === setorPadrao ? ' ativo' : '') + '" data-acao="escolher-setor" data-valor="' + s.id + '">' +
+            '<b><i class="ponto-setor"></i>' + esc(s.nome) + '</b><span>' + esc(s.descricao || '') + '</span></button>';
         }).join('') + '</div><input type="hidden" name="setorDestino" value="' + esc(setorPadrao || '') + '"></div>' +
+        '<label class="campo inteiro"><span><i class="passo-numero">2</i>O que você precisa?</span><input class="entrada" name="titulo" required maxlength="120" placeholder="Ex.: NCM errado no produto 10452" autofocus></label>' +
         '<label class="campo"><span>Tipo</span><select class="entrada" name="tipo">' + D.TIPOS.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
-        '<div class="campo"><span>Prioridade</span><div class="segmentado" style="display:flex">' + ['baixa', 'normal', 'alta', 'urgente'].map(function (p) {
+        '<div class="campo"><span>Urgência</span><div class="segmentado" style="display:flex">' + ['baixa', 'normal', 'alta', 'urgente'].map(function (p) {
           return '<button type="button" style="flex:1" data-acao="escolher-prioridade" data-valor="' + p + '" class="' + (p === 'normal' ? 'ativo' : '') + '">' + D.PRIORIDADES[p].nome + '</button>';
         }).join('') + '</div><input type="hidden" name="prioridade" value="normal"></div>' +
-        '<label class="campo inteiro"><span>Título</span><input class="entrada" name="titulo" required maxlength="120" placeholder="Ex.: NCM errado no produto 10452" autofocus></label>' +
-        '<label class="campo inteiro"><span>Detalhes</span><textarea class="entrada" name="descricao" maxlength="2000" placeholder="O que está acontecendo e o que você precisa…"></textarea></label>' +
-        '<label class="campo"><span>Nº da nota <i style="font-style:normal;color:var(--texto-fraco)">(opcional)</i></span><input class="entrada" name="notaNumero" maxlength="20"></label>' +
-        '<label class="campo"><span>Fornecedor <i style="font-style:normal;color:var(--texto-fraco)">(opcional)</i></span><input class="entrada" name="notaFornecedor" maxlength="120"></label>' +
+        '<label class="campo inteiro"><span><i class="passo-numero">3</i>Detalhes <i style="font-style:normal;color:var(--texto-fraco);font-weight:400">(opcional)</i></span><textarea class="entrada" name="descricao" maxlength="2000" placeholder="O que está acontecendo e o que você precisa que façam…"></textarea></label>' +
+        '<label class="campo"><span>Nº da nota <i style="font-style:normal;color:var(--texto-fraco);font-weight:400">(opcional)</i></span><input class="entrada" name="notaNumero" maxlength="20"></label>' +
+        '<label class="campo"><span>Fornecedor <i style="font-style:normal;color:var(--texto-fraco);font-weight:400">(opcional)</i></span><input class="entrada" name="notaFornecedor" maxlength="120"></label>' +
       '</div>' +
       '<p class="erro-form" style="color:var(--erro);margin:12px 0 0;min-height:1em"></p>' +
       '<div class="modal-rodape"><button type="button" class="botao" data-acao="fechar-modal">Cancelar</button>' +
@@ -739,10 +707,10 @@
   function abrirSolicitacao(id) {
     var s = D.solicitacao(id), u = eu();
     if (!s || !u) return;
-    ui.tela = 'solicitacoes';
+    ui.tela = s.setorOrigem === u.setorId && s.setorDestino !== u.setorId ? 'enviadas' : 'recebidas';
     ui.solicId = id;
-    ui.filtro = s.setorDestino === u.setorId ? 'recebidas' : (s.setorOrigem === u.setorId ? 'enviadas' : 'todas');
-    ui.status = 'todas';
+    ui.status = s.status === 'resolvida' ? 'resolvidas' : 'abertas';
+    ui.busca = '';
     R.fecharModal(true);
     render();
   }
@@ -763,10 +731,8 @@
       if (p.avisoPC) nativo.notificarPC(dados);
       return;
     }
+    // a luz só existe aqui: no aviso da solicitação que chegou
     R.Aviso.mostrar(dados, {som: p.som, aoAbrir: abrirSolicitacao});
-    // o feixe da própria tela também pulsa
-    var area = document.getElementById('area-luz');
-    if (area) { area.classList.remove('clarao'); void area.offsetWidth; area.classList.add('clarao'); }
   }
 
   // ---------- demonstração (modo local) ----------
@@ -822,8 +788,9 @@
     var u = eu();
     switch (acao) {
       case 'ir':
-        ui.tela = alvo.getAttribute('data-tela');
-        if (alvo.getAttribute('data-filtro')) { ui.filtro = alvo.getAttribute('data-filtro'); ui.status = 'todas'; }
+        var destino = alvo.getAttribute('data-tela');
+        if (destino !== ui.tela) { ui.status = 'abertas'; ui.busca = ''; }
+        ui.tela = destino;
         R.fecharModal(true); render(); break;
       case 'tema': D.salvarPreferencias({tema: valor}); break;
       case 'feixe': D.salvarPreferencias({feixe: valor}); break;
@@ -838,18 +805,19 @@
       case 'alternar-login': ui.modoLogin = ui.modoLogin === 'entrar' ? 'cadastrar' : 'entrar'; ui.erroLogin = ''; render(); break;
       case 'nova-solicitacao': R.fecharModal(true); abrirNovaSolicitacao(alvo.getAttribute('data-setor')); break;
       case 'abrir-solic': abrirSolicitacao(id); break;
-      case 'filtro': ui.filtro = valor; render(); break;
       case 'filtro-status': ui.status = valor; render(); break;
       case 'assumir':
         var sa = D.solicitacao(id);
-        D.atualizarSolicitacao(id, {responsavelId: u.id, status: sa.status === 'aberta' ? 'andamento' : sa.status}, u, u.nome + ' assumiu a solicitação');
+        D.atualizarSolicitacao(id, {responsavelId: u.id, status: sa.status === 'aberta' ? 'andamento' : sa.status}, u, R.primeiroNome(u.nome) + ' assumiu');
         break;
       case 'mudar-status':
         var sm = D.solicitacao(id);
-        if (sm.status === valor) break;
+        if (!sm || sm.status === valor) break;
         var mudancas = {status: valor};
         if (!sm.responsavelId && sm.setorDestino === u.setorId && valor !== 'aberta') mudancas.responsavelId = u.id;
-        D.atualizarSolicitacao(id, mudancas, u, u.nome + (valor === 'aberta' && sm.status === 'resolvida' ? ' reabriu a solicitação' : ' marcou como ' + D.STATUS[valor].nome));
+        D.atualizarSolicitacao(id, mudancas, u, R.primeiroNome(u.nome) + (valor === 'aberta' && sm.status === 'resolvida' ? ' reabriu a solicitação'
+          : valor === 'aguardando' ? ' pediu uma informação' : valor === 'andamento' ? ' retomou' : ' marcou como ' + D.STATUS[valor].nome.toLowerCase()));
+        if (valor === 'aguardando') { var campoResp = document.querySelector('.rodape-compositor textarea'); if (campoResp) campoResp.focus(); }
         break;
       case 'abrir-conversa': ui.tela = 'chat'; ui.conversaId = id; R.fecharModal(true); render(); break;
       case 'nova-conversa': abrirNovaConversa(); break;
@@ -872,7 +840,6 @@
       case 'remover-foto': D.salvarPerfil({id: u.id, foto: ''}); break;
       case 'testar-aviso': simularChegada(); break;
       case 'rever-abertura':
-        try { sessionStorage.removeItem('reqaw:abertura-exibida'); } catch (erro) {}
         R.Abertura.exibir();
         break;
       case 'reiniciar-demo':
@@ -895,7 +862,12 @@
       ui.rascunhos[alvo] = '';
       campo.value = '';
       var partes = alvo.split(':');
-      if (partes[0] === 'solic') D.responderSolicitacao(partes[1], u, texto);
+      if (partes[0] === 'solic') {
+        var sr = D.solicitacao(partes[1]);
+        D.responderSolicitacao(partes[1], u, texto);
+        // quem pediu respondeu o que faltava: a solicitação volta a andar
+        if (sr && sr.status === 'aguardando' && sr.setorOrigem === u.setorId) D.atualizarSolicitacao(sr.id, {status: 'andamento'}, u, R.primeiroNome(u.nome) + ' respondeu · voltou para em andamento');
+      }
       else { D.enviarMensagem(partes[1], u, texto); responderDemonstracao(D.conversa(partes[1]), u); }
     } else if (tipo === 'nova-solicitacao') {
       var erro = form.querySelector('.erro-form');
@@ -903,7 +875,7 @@
       if (!dados.titulo) { erro.textContent = 'Dê um título curto para a solicitação.'; return; }
       var s = D.criarSolicitacao(dados, u);
       R.fecharModal();
-      ui.tela = 'solicitacoes'; ui.filtro = 'enviadas'; ui.status = 'todas'; ui.solicId = s.id;
+      ui.tela = 'enviadas'; ui.status = 'abertas'; ui.busca = ''; ui.solicId = s.id;
       render();
       R.toast('Solicitação ' + R.numero(s.numero) + ' enviada', 'O ' + (D.setor(s.setorDestino) || {}).nome + ' foi avisado agora.', {icone: 'enviar'});
     } else if (tipo === 'perfil') {
@@ -965,11 +937,13 @@
       }
       // busca da tela inicial leva para a lista de solicitações
       if (e.key === 'Enter' && e.target.getAttribute('data-acao') === 'buscar-inicio') {
-        ui.busca = e.target.value; ui.filtro = 'todas'; ui.status = 'todas'; ui.tela = 'solicitacoes'; render();
+        ui.busca = e.target.value; ui.status = 'todas'; ui.tela = 'recebidas'; render();
       }
       if (e.key === 'Escape') R.fecharModal();
       // Ctrl+Shift+N: simula uma solicitação chegando (teste do aviso)
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); simularChegada(); }
+      // Ctrl+N: nova solicitação
+      else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'n' && eu()) { e.preventDefault(); abrirNovaSolicitacao(); }
     });
     window.addEventListener('focus', function () { agendarRender(); });
 
@@ -985,7 +959,7 @@
       var u = eu(), s = ev.solicitacao, m = ev.mensagem;
       if (!u || m.autorId === u.id || m.tipo === 'evento') return agendarRender();
       var envolvido = s.setorDestino === u.setorId || s.setorOrigem === u.setorId;
-      var olhando = ui.tela === 'solicitacoes' && ui.solicId === s.id && document.hasFocus();
+      var olhando = (ui.tela === 'recebidas' || ui.tela === 'enviadas') && ui.solicId === s.id && document.hasFocus();
       if (envolvido && !olhando) {
         var autor = D.usuario(m.autorId);
         if (D.preferencias().som) R.Sons.mensagem();
