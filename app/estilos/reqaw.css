@@ -1061,3 +1061,26 @@ kbd {
 .estrela-viva .menu-lateral .logo-app svg { visibility: hidden; }
 .estrela-quebrada .menu-lateral .logo-app::before { animation: none; opacity: .18; transition: opacity 600ms; }
 .arrastando-estrela, .arrastando-estrela * { cursor: grabbing !important; }
+
+/* ============================================================
+   Modo local, repassar e respostas rápidas
+   ============================================================ */
+.selo-modo {
+  display: flex; align-items: center; gap: 8px; margin: 0 6px 10px; padding: 7px 12px;
+  border: 1px dashed rgba(var(--aviso-rgb), .45); border-radius: 999px;
+  background: rgba(var(--aviso-rgb), .08); color: var(--texto-suave);
+  font: inherit; font-size: 12px; cursor: pointer; text-align: left;
+  transition: background 160ms, color 160ms;
+}
+.selo-modo:hover { background: rgba(var(--aviso-rgb), .16); color: var(--texto); }
+.selo-modo i { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--aviso);
+  box-shadow: 0 0 0 3px rgba(var(--aviso-rgb), .18); }
+
+.respostas-rapidas { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.resposta-rapida {
+  font: inherit; font-size: 12px; padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--borda); background: var(--superficie-2); color: var(--texto-suave);
+  transition: border-color 160ms, color 160ms, transform 160ms;
+}
+.resposta-rapida:hover { color: var(--texto); border-color: rgba(var(--primaria-rgb), .5); transform: translateY(-1px); }
+.sem-itens { color: var(--texto-fraco); font-size: 13px; margin: 4px; }

@@ -178,6 +178,7 @@
         item('setores', 'setores', 'Setores') +
       '</nav>' +
       '<div class="menu-espaco"></div>' +
+      (D.modo() === 'local' ? '<button class="selo-modo" data-acao="modo-local" title="Os dados ficam só neste computador"><i></i><span class="rotulo-menu">Só neste computador</span></button>' : '') +
       '<div class="cartao-usuario">' +
         '<button class="quem" data-acao="ir" data-tela="perfil" title="Seu perfil">' + R.avatar(u, 'sm', true) + '</button>' +
         '<div class="info-usuario"><span class="nome">' + esc(u.nome) + '</span>' +
@@ -627,6 +628,7 @@
       else if (s.status === 'aguardando') { titulo = 'O ' + esc(destino.nome) + ' precisa de você'; texto = 'Responda na conversa abaixo para a solicitação andar.'; }
       else { titulo = 'Resolvida'; texto = 'O problema voltou? Reabra e o ' + esc(destino.nome) + ' é avisado.'; botoes = botao('mudar-status', 'aberta', 'Reabrir', 'trocar'); }
     }
+    if (souDestino && s.status !== 'resolvida') botoes = botao('repassar', '', 'Repassar', 'trocar') + botoes;
     var tom = s.status === 'resolvida' ? 'ok' : s.status === 'aguardando' ? 'espera' : s.status === 'andamento' ? 'andando' : 'novo';
     var iconeTom = {ok: 'check', espera: 'alerta', andando: 'mao', novo: 'luz'}[tom];
     return '<div class="proximo-passo tom-' + tom + '"><span class="icone-passo">' + ic(iconeTom, 'icone-sm') + '</span><div class="texto"><b>' + titulo + '</b>' + texto + '</div>' + botoes + '</div>';
@@ -655,7 +657,49 @@
         '<div class="secao-titulo">Conversa com o ' + esc(outro.nome) + '</div>' +
         '<div class="mensagens">' + mensagensHTML(s.mensagens, u, true, null, s.lidas) + '</div>' +
       '</div>' +
-      '<div class="rodape-compositor">' + compositor('solic:' + s.id, 'Escreva para o ' + outro.nome + '…') + '</div>';
+      '<div class="rodape-compositor">' + respostasRapidas(s, souDestino) + compositor('solic:' + s.id, 'Escreva para o ' + outro.nome + '…') + '</div>';
+  }
+
+  // frases prontas que preenchem a caixa de texto (não enviam sozinhas)
+  var RESPOSTAS_RAPIDAS = {
+    destino: ['Recebido, já estou vendo.', 'Pode me mandar o XML ou a foto da nota?', 'Resolvido, pode conferir.'],
+    origem: ['Obrigado!', 'Segue a informação em anexo.', 'Alguma novidade?']
+  };
+  function respostasRapidas(s, souDestino) {
+    if (s.status === 'resolvida') return '';
+    var lista = RESPOSTAS_RAPIDAS[souDestino ? 'destino' : 'origem'];
+    return '<div class="respostas-rapidas">' + lista.map(function (t) {
+      return '<button type="button" class="resposta-rapida" data-acao="resposta-rapida" data-alvo="solic:' + s.id + '" data-valor="' + esc(t) + '">' + esc(t) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  // repassar: para um colega do setor ou encaminhar para outro setor (caiu no lugar errado)
+  function abrirRepassar(id) {
+    var s = D.solicitacao(id), u = eu();
+    if (!s) return;
+    var colegas = D.membros(s.setorDestino).filter(function (m) { return m.id !== s.responsavelId; });
+    var setores = D.setores().filter(function (x) { return x.id !== s.setorDestino && x.id !== s.setorOrigem; });
+    R.abrirModal(cabecalhoModal('trocar', 'Repassar ' + R.numero(s.numero)) +
+      '<div style="max-height:60vh;overflow:auto">' +
+      '<div class="rotulo grupo-titulo" style="margin-top:0">Para alguém do ' + esc(setorDe(s.setorDestino).nome) + '</div>' +
+      (colegas.length ? colegas.map(function (m) {
+        return '<button class="pessoa" data-acao="repassar-pessoa" data-id="' + s.id + '" data-valor="' + m.id + '">' + R.avatar(m, 'sm', true) +
+          '<div class="info"><div class="nome">' + esc(m.id === u.id ? m.nome + ' (você)' : m.nome) + '</div><div class="sub">' + esc(m.cargo || '') + '</div></div></button>';
+      }).join('') : '<p class="sem-itens">Ninguém mais no setor.</p>') +
+      '<div class="rotulo grupo-titulo">Caiu no setor errado? Encaminhe</div>' +
+      setores.map(function (x) {
+        return '<button class="pessoa" data-acao="encaminhar-setor" data-id="' + s.id + '" data-valor="' + x.id + '"><span class="icone-canal cor-' + x.cor + '">' + esc(x.nome.slice(0, 2)) + '</span>' +
+          '<div class="info"><div class="nome">' + esc(x.nome) + '</div><div class="sub">' + esc(x.descricao || '') + '</div></div></button>';
+      }).join('') +
+      '</div>', {classe: 'estreito'});
+  }
+
+  function explicarModoLocal() {
+    R.abrirModal(cabecalhoModal('alerta', 'Os dados estão só neste computador') +
+      '<p style="color:var(--texto-suave);line-height:1.55;margin:0 0 10px">O ReqAW está no <b>modo de demonstração</b>: cada computador (e cada navegador) guarda as próprias solicitações. ' +
+      'Por isso uma pessoa de outro setor, em outra máquina, <b>não vê nem consegue assumir</b> o que você envia daqui.</p>' +
+      '<p style="color:var(--texto-suave);line-height:1.55;margin:0">Para todos os setores verem as mesmas solicitações em tempo real, o app precisa ser ligado ao servidor (Supabase). Depois disso este aviso some.</p>' +
+      '<div class="modal-rodape"><button class="botao primario" data-acao="fechar-modal">Entendi</button></div>', {classe: 'estreito'});
   }
 
   // ---------- mensagens (solicitação e chat) ----------
@@ -1316,6 +1360,34 @@
         var sa = D.solicitacao(id);
         D.atualizarSolicitacao(id, {responsavelId: u.id, status: sa.status === 'aberta' ? 'andamento' : sa.status}, u, R.primeiroNome(u.nome) + ' assumiu');
         break;
+      case 'repassar': abrirRepassar(id); break;
+      case 'repassar-pessoa':
+        var sr = D.solicitacao(id), novo = D.usuario(valor);
+        if (!sr || !novo) break;
+        R.fecharModal(true);
+        D.atualizarSolicitacao(id, {responsavelId: novo.id, status: sr.status === 'aberta' ? 'andamento' : sr.status}, u,
+          novo.id === u.id ? R.primeiroNome(u.nome) + ' assumiu' : R.primeiroNome(u.nome) + ' repassou para ' + R.primeiroNome(novo.nome));
+        R.toast('Repassada', novo.id === u.id ? 'Agora está com você.' : R.primeiroNome(novo.nome) + ' foi avisado.', {icone: 'trocar'});
+        break;
+      case 'encaminhar-setor':
+        var se = D.solicitacao(id), de = setorDe(se && se.setorDestino), para = setorDe(valor);
+        if (!se) break;
+        R.fecharModal(true);
+        D.atualizarSolicitacao(id, {setorDestino: valor, responsavelId: null, status: 'aberta'}, u,
+          R.primeiroNome(u.nome) + ' encaminhou do ' + de.nome + ' para o ' + para.nome);
+        ui.solicId = null;
+        R.toast('Encaminhada ao ' + para.nome, 'Ela saiu das suas recebidas e o ' + para.nome + ' foi avisado.', {icone: 'enviar'});
+        render();
+        break;
+      case 'resposta-rapida':
+        var caixa = document.querySelector('textarea[data-rascunho="' + alvo.getAttribute('data-alvo') + '"]');
+        if (!caixa) break;
+        caixa.value = caixa.value ? caixa.value.replace(/\s*$/, ' ') + valor : valor;
+        ui.rascunhos[alvo.getAttribute('data-alvo')] = caixa.value;
+        caixa.dispatchEvent(new Event('input', {bubbles: true}));
+        caixa.focus(); caixa.setSelectionRange(caixa.value.length, caixa.value.length);
+        break;
+      case 'modo-local': explicarModoLocal(); break;
       case 'mudar-status':
         var sm = D.solicitacao(id);
         if (!sm || sm.status === valor) break;
@@ -1582,6 +1654,9 @@
       var semEspaco = ev && ev.erro && /armazenamento/.test(ev.erro.message || '');
       R.toast('Não foi possível salvar', semEspaco ? 'Sem espaço neste aparelho: no modo de demonstração as imagens ocupam o armazenamento local.' : 'Verifique a conexão com o servidor.', {icone: 'alerta'});
     });
+    // setor de destino que cada solicitação tinha (para perceber encaminhamentos)
+    var destinoVisto = {};
+    D.todasSolicitacoes().forEach(function (x) { destinoVisto[x.id] = x.setorDestino; });
     D.on('solicitacao:nova', function (ev) {
       var u = eu(), s = ev.solicitacao;
       etapaVista[s.id] = s.status;
@@ -1589,7 +1664,10 @@
       agendarRender();
     });
     D.on('solicitacao:atualizada', function (ev) {
-      aoMudarEtapa(ev.solicitacao);
+      var ua = eu(), sa = ev.solicitacao;
+      if (ua && destinoVisto[sa.id] && destinoVisto[sa.id] !== sa.setorDestino && sa.setorDestino === ua.setorId && sa.ultimoAutorId !== ua.id) avisarSolicitacao(sa, 'nova');
+      destinoVisto[sa.id] = sa.setorDestino;
+      aoMudarEtapa(sa);
       agendarRender();
     });
     D.on('solicitacao:mensagem', function (ev) {

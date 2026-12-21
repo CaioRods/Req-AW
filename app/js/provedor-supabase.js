@@ -157,6 +157,7 @@
       if ('status' in d.mudancas) mudancas.status = d.mudancas.status;
       if ('responsavelId' in d.mudancas) mudancas.responsavel_id = d.mudancas.responsavelId;
       if ('prioridade' in d.mudancas) mudancas.prioridade = d.mudancas.prioridade;
+      if ('setorDestino' in d.mudancas) mudancas.setor_destino = d.mudancas.setorDestino;
       return cliente.from('solicitacoes').update(mudancas).eq('id', d.solicitacao.id).then(verificar).then(function () {
         if (d.evento) return acoes.inserirMensagemSolicitacao(d.evento);
       });

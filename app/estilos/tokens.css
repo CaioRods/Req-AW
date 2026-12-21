@@ -135,6 +135,7 @@
   --sucesso: var(--sucesso-500); --sucesso-fundo: var(--sucesso-50);
   --erro: var(--erro-500);       --erro-fundo: var(--erro-50);
   --aviso: var(--aviso-600);     --aviso-fundo: var(--aviso-50);
+  --aviso-rgb: 201, 108, 8;
   --info: var(--info-500);       --info-fundo: var(--info-50);
   --acento: var(--acento-500);   --acento-fundo: var(--acento-50);
 
@@ -187,6 +188,7 @@
   --sucesso: var(--sucesso-400); --sucesso-fundo: rgba(82, 191, 90, .12);
   --erro: var(--erro-400);       --erro-fundo: rgba(230, 83, 89, .12);
   --aviso: var(--aviso-300);     --aviso-fundo: rgba(255, 182, 77, .12);
+  --aviso-rgb: 255, 182, 77;
   --info: var(--info-300);       --info-fundo: rgba(132, 171, 245, .12);
   --acento: var(--acento-300);   --acento-fundo: rgba(245, 133, 174, .12);
 
